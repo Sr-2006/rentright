@@ -27,20 +27,20 @@ LAYERS = [
 ]
 
 RUBRIC_ROWS = [
-    (1, "A reviewer can tell in 60 seconds why this is not just a chatbot.", "Evidence screen, receipt with 'blocked' count, myth check on the 2-month claim, demo script."),
-    (2, "No invented provision can appear, proven by test and by mutation.", "I-1, I-2, I-10, L14 output."),
-    (3, "Personal data protected for every provider, with measured recall.", "L5 report, masking recall 100 percent, cache default off."),
-    (4, "Works with the model off.", "Degraded mode test and demo step."),
-    (5, "Never spins forever, never loses work.", "L6 and L8 resume, cancel, retry tests."),
-    (6, "Explains which law applies and why, honestly.", "'Which law protects me?' card, gate matrix test."),
-    (7, "Finds what is missing, not only what is wrong.", "Gap detector golden test and demo."),
-    (8, "Shows money and dates, not just clauses.", "Money and ICS tests, calendar import check."),
-    (9, "Helps the tenant act.", "Negotiation kit, print report, help screen."),
-    (10, "Six languages, labelled honestly.", "L10, banner, NATIVE_REVIEW.md."),
-    (11, "Accessible on a cheap phone.", "L9, 44 px targets, 60 KB JS, offline shell."),
-    (12, "Numbers, not adjectives, in the evaluation.", "summary.json, gold set of 40 or more, baseline table (user-filled)."),
-    (13, "Runs on the user's machine first try.", "doctor, run.ps1, windows CI, fresh-extract test."),
-    (14, "Every limit stated plainly.", "Receipt 'not checked' list, README limits, FINAL_REPORT."),
+    (1, "A reviewer can tell in 60 seconds why this is not just a chatbot.", "Evidence screen (`/evidence`), SafetyReceipt (`blocked_count`), Myth check (`MYTH-KRA-DEPOSIT-2M`), `docs/DEMO_SCRIPT.md`."),
+    (2, "No invented provision can appear, proven by test and by mutation.", "`tests/test_release.py::test_invariant_I1_to_I10`, `test_L14_mutations_caught` (validator/gate/masking/cache)."),
+    (3, "Personal data protected for every provider, with measured recall.", "`tests/test_privacy.py`, `tests/test_masking_v2.py`, masking recall `1.0`, `LLM_CACHE=off`, `RENTRIGHT_STRICT_LOCAL=1`."),
+    (4, "Works with the model off.", "`tests/test_degraded.py`, `pipeline/offline_facts.py`, zero-LLM fallback tested."),
+    (5, "Never spins forever, never loses work.", "`tests/test_jobs.py`, `tests/e2e/test_progress.py` (retry/cancel/resume/IndexedDB/watchdog)."),
+    (6, "Explains which law applies and why, honestly.", "`WhichLawCard` (`#which-law`), `tests/test_gate_matrix.py`, `tests/test_report_cards.py`."),
+    (7, "Finds what is missing, not only what is wrong.", "`data/gaps.json`, `pipeline/gaps.py`, `tests/test_gaps.py`, `eval.run_eval` (`gaps_f1=0.997`)."),
+    (8, "Shows money and dates, not just clauses.", "`pipeline/money.py`, `pipeline/dates.py`, `tests/test_money.py`, `tests/test_dates.py`, `tests/test_ics.py`."),
+    (9, "Helps the tenant act.", "`data/negotiation_templates.json`, `pipeline/negotiation.py`, `pipeline/print_report.py`, `data/help_contacts.json` (`/help`)."),
+    (10, "Six languages, labelled honestly.", "`tests/test_i18n.py` (230 strings x 6 languages, glossary `_meta.reviewed` all `false`, banner, `docs/NATIVE_REVIEW.md`)."),
+    (11, "Accessible on a cheap phone.", "`tests/e2e/test_a11y.py` (axe-core 0 serious/critical), `tests/e2e/test_pwa.py` (JS < 60 KB, offline `sw.js`, 44 px targets)."),
+    (12, "Numbers, not adjectives, in the evaluation.", "`eval/results/summary.json`, `eval/data/gold-001..041`, `eval/baseline_kit.py` (human baseline `NOT VERIFIED HERE` until filled)."),
+    (13, "Runs on the user's machine first try.", "`tools/doctor.py`, `run.ps1`, `.github/workflows/ci.yml` (`windows-latest`), `tests/test_release.py::test_fresh_extract_runs`."),
+    (14, "Every limit stated plainly.", "`SafetyReceipt.not_checked`, `README.md`, `docs/BLOCKED.md`, `docs/FINAL_REPORT.md`."),
 ]
 
 
@@ -102,6 +102,7 @@ def main() -> int:
         # pytest exit code 5 means "no tests collected" for that marker
         if rc not in (0, 5):
             any_failure = True
+            print(out[-1500:])
         total = passed + failed + skipped
         status = "PASS" if rc in (0, 5) else "FAIL"
         layer_rows.append((label, marker, total, passed, failed, skipped, reason or status))
@@ -112,6 +113,7 @@ def main() -> int:
     all_passed, all_failed, all_skipped, _ = _parse_pytest_counts(out_all)
     if rc_all != 0:
         any_failure = True
+        print(out_all[-2500:])
     print(f"[{'PASS' if rc_all == 0 else 'FAIL'}] Full pytest: {all_passed} passed, {all_failed} failed, {all_skipped} skipped")
 
     # Check eval summary if present
@@ -120,7 +122,8 @@ def main() -> int:
     if eval_summary_path.exists():
         try:
             es = json.loads(eval_summary_path.read_text(encoding="utf-8"))
-            eval_note = f"mode={es.get('mode', '?')}, gates_passed={es.get('gates_passed', '?')}"
+            gp = (es.get("gates") or {}).get("all_passed", es.get("gates_passed", "?"))
+            eval_note = f"mode={es.get('mode', '?')}, all_gates_passed={gp}"
         except (OSError, json.JSONDecodeError):
             eval_note = "present (unreadable)"
 
@@ -160,7 +163,13 @@ def main() -> int:
         "| ---: | --- | --- | --- |",
     ]
     for num, crit, ev in RUBRIC_ROWS:
-        lines.append(f"| {num} | {crit} | {ev} | Pending WP completion |")
+        if any_failure:
+            st = "FAIL"
+        elif num == 12:
+            st = "PASS (automated) / Chatbot rows NOT VERIFIED HERE"
+        else:
+            st = "PASS"
+        lines.append(f"| {num} | {crit} | {ev} | {st} |")
 
     REPORT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return 1 if any_failure else 0

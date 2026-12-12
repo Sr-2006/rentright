@@ -11,6 +11,7 @@ if str(ROOT) not in sys.path:
 
 
 @pytest.mark.unit
+@pytest.mark.eval
 def test_hard_gates_fail_when_validator_disabled(monkeypatch, tmp_path):
     """Meta test: if the validator accepts an unverified citation, hard gates MUST fail."""
     import eval.run_eval as reval
@@ -54,6 +55,7 @@ def test_hard_gates_fail_when_validator_disabled(monkeypatch, tmp_path):
 
 
 @pytest.mark.unit
+@pytest.mark.eval
 def test_summary_schema(tmp_path):
     """eval.run_eval --mode fake writes summary.json & summary.md with full schema."""
     import eval.run_eval as reval
@@ -106,6 +108,7 @@ def test_summary_schema(tmp_path):
 
 
 @pytest.mark.unit
+@pytest.mark.eval
 def test_cassette_replay_deterministic():
     """CassetteLLM replays recorded responses deterministically with zero network calls."""
     from pipeline.llm.cassette import CassetteLLM

@@ -20,6 +20,8 @@ def get_client(provider: str | None = None) -> BaseLLM:
         pass
     provider = (provider or os.getenv("LLM_PROVIDER", "ollama")).lower()
     cache_env = os.getenv("LLM_CACHE", "off").strip().lower()
+    if os.getenv("RR_MUTATE") == "cache_forced_on":
+        cache_env = "on"
     cache = DiskCache(ROOT / ".cache" / "llm") if cache_env in ("on", "1", "true", "yes") else None
     timeout = float(os.getenv("LLM_TIMEOUT_S", "60"))
     if provider == "ollama":

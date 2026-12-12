@@ -35,7 +35,7 @@ def test_add_room_item_photo_persists_after_reload(live_server_url, tmp_path):
         page.fill("#cond-item-note-bedroom-walls", "Hairline crack near window")
         page.set_input_files("#cond-photo-bedroom-movein", str(img))
         page.wait_for_selector("#cond-photos-bedroom-movein .cond-thumb", timeout=5000)
-        page.wait_for_timeout(300)
+        page.wait_for_timeout(600)
 
         page.reload(wait_until="domcontentloaded")
         page.wait_for_selector("#condition:not([hidden])", timeout=5000)

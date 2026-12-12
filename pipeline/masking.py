@@ -216,6 +216,9 @@ def _party_role(text: str, end: int) -> str:
 
 
 def mask(text: str) -> MaskResult:
+    import os
+    if os.getenv("RR_MUTATE") == "masking_disabled":
+        return MaskResult(text=text, replacements=[], counts={})
     norm = to_ascii_digits(text)
     spans: list[tuple[int, int, str]] = []
 

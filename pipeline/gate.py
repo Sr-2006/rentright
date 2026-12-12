@@ -17,6 +17,9 @@ CLEAR_MARGIN = 3
 
 
 def evaluate(g: GateInput) -> GateResult:
+    import os
+    if os.getenv("RR_MUTATE") == "gate_forced_applies":
+        return GateResult(GateStatus.APPLIES, [_notification_note()])
     out: list[tuple[GateStatus, str, str]] = []
 
     if g.landlord_type in EXCLUDED_LANDLORDS:
