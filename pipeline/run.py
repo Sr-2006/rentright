@@ -139,13 +139,14 @@ def analyse(
     should_stop: Callable[[], str | None] | None = None,
     current_year: int | None = None,
     state_out: dict | None = None,
+    low_conf_words: list[dict] | None = None,
 ) -> Report:
     t0 = time.monotonic()
     tok = STOP_CHECK.set(should_stop) if should_stop else None
     try:
         return _analyse_inner(
             t0, text, answers, llm, translator, language,
-            on_stage, on_progress, on_partial, current_year, state_out,
+            on_stage, on_progress, on_partial, current_year, state_out, low_conf_words,
         )
     finally:
         if tok is not None:
@@ -164,6 +165,7 @@ def _analyse_inner(
     on_partial: Callable[[Report], None] | None,
     current_year: int | None,
     state_out: dict | None = None,
+    low_conf_words: list[dict] | None = None,
 ) -> Report:
     def report_progress(stage_name: str, done_val: int, total_val: int) -> None:
         if on_stage:
@@ -272,6 +274,33 @@ def _analyse_inner(
             "message": msg,
         })
         problems.append(msg)
+    if low_conf_words:
+        for fname in (
+            "monthly_rent", "deposit", "term_months", "lock_in_months",
+            "tenant_notice_days", "landlord_notice_days", "escalation_pct",
+            "brokerage", "start_date", "end_date",
+        ):
+            val = getattr(terms, fname, None)
+            if val is None:
+                continue
+            needle = str(round(val)) if isinstance(val, (int, float)) else str(val)
+            if not needle:
+                continue
+            for lc in low_conf_words:
+                digits = "".join(ch for ch in str(lc.get("word", "")) if ch.isdigit())
+                if digits and (needle == digits or (len(needle) >= 3 and needle in digits)):
+                    conf_val = float(lc.get("conf", 0.0))
+                    confirm_items.append({
+                        "field": fname,
+                        "reason": "low_conf_ocr",
+                        "model_value": val,
+                        "ocr_confidence": conf_val,
+                        "message": (
+                            f"Value {val} for {fname.replace('_', ' ')} came from low-confidence OCR "
+                            f"(confidence {conf_val:.0f}%); please confirm."
+                        ),
+                    })
+                    break
 
     gi = GateInput(area=answers.area, monthly_rent=gate_rent,
                    completion_year=answers.completion_year, use=answers.use,

@@ -1,0 +1,45 @@
+"""Indic-script OCR checks for WP-08 (skipped cleanly when Tesseract or Indic packs are absent)."""
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+
+def _missing_packs() -> list[str]:
+    from ingest.document import missing_ocr_packs, tesseract_available
+
+    if not tesseract_available():
+        return ["tesseract-binary"]
+    return missing_ocr_packs()
+
+
+_MISSING = _missing_packs()
+
+
+@pytest.mark.requires_tesseract_packs
+@pytest.mark.skipif(bool(_MISSING), reason=f"Tesseract or Indic packs missing on host: {', '.join(_MISSING)}")
+@pytest.mark.parametrize(
+    ("code", "sample"),
+    [
+        ("kn", "ಮಾಸಿಕ ಬಾಡಿಗೆ ರೂ ೨೫,೦೦೦"),
+        ("hi", "मासिक किराया रु 25,000"),
+        ("te", "నెలవారీ అద్దె రూ 25,000"),
+        ("ta", "மாத வாடகை ரூ 25,000"),
+        ("ml", "പ്രതിമാസ വാടക രൂ 25,000"),
+    ],
+)
+def test_indic_ocr_smoke(tmp_path, code, sample):
+    from ingest import document as doc_mod
+
+    im = Image.new("RGB", (600, 150), (255, 255, 255))
+    d = ImageDraw.Draw(im)
+    d.text((20, 40), sample, fill=(0, 0, 0))
+    img_p = tmp_path / f"{code}.png"
+    im.save(img_p)
+    doc = doc_mod.read_document([img_p])
+    assert doc.text.strip()

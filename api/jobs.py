@@ -46,6 +46,8 @@ class Job:
     partial_report: object | None = None
     translated: dict = field(default_factory=dict)  # lang -> Report
     pages: list[dict] = field(default_factory=list)  # {index, image (b64 jpeg), ok, problem}
+    masked_pages: list[dict] = field(default_factory=list)
+    low_conf_words: list[dict] = field(default_factory=list)
     boxes: dict = field(default_factory=dict)        # "clause:<index>" or "flag:<i>:<j>" -> boxes
     ask_count: int = 0
     updir: Path | None = None

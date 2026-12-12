@@ -4,15 +4,17 @@ import concurrent.futures
 import io
 import logging
 import os
+import re
 import shutil
 import warnings
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from i18n.languages import OCR_PACKS
+from i18n.languages import LANGUAGES, OCR_PACKS
 
 from . import preprocess as pp
 
@@ -54,6 +56,8 @@ class Page:
     ok: bool = True
     problem: str | None = None
     preview_jpeg: bytes | None = None   # small image for highlighting in the app
+    psm_used: int = 6
+    ocr_langs: str = "eng"
 
     def preview_b64(self) -> str | None:
         return base64.b64encode(self.preview_jpeg).decode() if self.preview_jpeg else None
@@ -65,6 +69,8 @@ class Document:
     pages: list[Page] = field(default_factory=list)
     words: list[Word] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    low_conf_words: list[dict] = field(default_factory=list)
+    digit_repairs: list[dict] = field(default_factory=list)
 
     def boxes_for_span(self, start: int, end: int) -> list[dict]:
         """Boxes (merged per line) covering text[start:end], for highlighting a clause."""
@@ -291,38 +297,154 @@ class _Builder:
         self.words.append(Word(text, page, box, start, self.pos))
 
 
-def _ocr_page(img: Image.Image, page_no: int, b: _Builder, langs: str) -> Page:
+_NUM_TOKEN_RX = re.compile(r"(?<![A-Za-z])[\dOlISo][\d,./OlISo]*(?![A-Za-z])")
+_DIGIT_MAP = str.maketrans({"O": "0", "o": "0", "l": "1", "I": "1", "S": "5"})
+LOW_WORD_CONF = 40.0
+PSM_ORDER = (6, 4, 3)
+
+
+def fix_ocr_digits(text: str, page_no: int = 0) -> tuple[str, list[dict]]:
+    """Repair unambiguous OCR slips (O->0, l/I->1, S->5) only inside numeric tokens."""
+    repairs: list[dict] = []
+
+    def _repl(m: re.Match[str]) -> str:
+        tok = m.group(0)
+        if not any(ch.isdigit() for ch in tok):
+            return tok
+        fixed = tok.translate(_DIGIT_MAP)
+        if fixed != tok:
+            repairs.append({"before": tok, "after": fixed, "page": page_no})
+        return fixed
+
+    return _NUM_TOKEN_RX.sub(_repl, text), repairs
+
+
+def choose_page_ocr_langs(sample_text: str, installed: set[str] | None = None) -> tuple[str, list[str]]:
+    """Pick per-page Tesseract language string and any missing script packs detected."""
+    inst = installed if installed is not None else set(ocr_languages().split("+"))
+    selected = ["eng"]
+    missing: list[str] = []
+    for lang in LANGUAGES.values():
+        if lang.tesseract and lang.share_of(sample_text) >= 0.08:
+            if lang.tesseract in inst:
+                if lang.tesseract not in selected:
+                    selected.append(lang.tesseract)
+            elif lang.tesseract not in missing:
+                missing.append(lang.tesseract)
+    return "+".join(selected), missing
+
+
+def detect_and_fix_rotation(img: Image.Image) -> tuple[Image.Image, int]:
+    """Use Tesseract OSD to detect 90/180/270 page rotation; rotate upright when confident."""
+    try:
+        import pytesseract
+        osd = pytesseract.image_to_osd(img, output_type=pytesseract.Output.DICT)
+    except (ImportError, OSError, RuntimeError, ValueError, TypeError):
+        return img, 0
+    try:
+        rot = int(osd.get("rotate", 0) or 0)
+        conf = float(osd.get("orientation_conf", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        return img, 0
+    if rot in (90, 180, 270) and conf >= 5.0:
+        return img.rotate(-rot, expand=True), rot
+    return img, 0
+
+
+def _run_psm_pass(clean, langs: str, psm: int, pytesseract):
+    data = pytesseract.image_to_data(
+        clean, lang=langs, config=f"--psm {psm}", output_type=pytesseract.Output.DICT
+    )
+    confs = [float(c) for c in data.get("conf", []) if float(c) >= 0]
+    mean_conf = (sum(confs) / len(confs)) if confs else 0.0
+    words_txt = [str(w).strip() for w in data.get("text", []) if str(w).strip()]
+    return mean_conf, data, " ".join(words_txt)
+
+
+def _ocr_page(
+    img: Image.Image,
+    page_no: int,
+    b: _Builder,
+    langs: str,
+    doc: Document | None = None,
+    progress_cb: Callable[[int, str], None] | None = None,
+) -> Page:
     _configure_pytesseract()
     import pytesseract
-    W, H = img.size
+
+    img, _ = detect_and_fix_rotation(img)
+    w_img, h_img = img.size
     gray = pp.to_gray(img)
     blur = pp.blur_score(gray)
     crop, (x0, y0) = pp.crop_borders(gray)
     crop, _ = pp.deskew(crop)
     clean = pp.binarise(crop)
-    data = pytesseract.image_to_data(clean, lang=langs, config="--psm 6",
-                                     output_type=pytesseract.Output.DICT)
-    confs, last_line = [], None
-    for i, txt in enumerate(data["text"]):
-        txt = txt.strip()
+
+    best_conf, best_data, best_txt = _run_psm_pass(clean, langs, 6, pytesseract)
+    best_psm = 6
+    if best_conf < 60.0:
+        for alt_psm in (4, 3):
+            alt_conf, alt_data, alt_txt = _run_psm_pass(clean, langs, alt_psm, pytesseract)
+            if alt_conf > best_conf:
+                best_conf, best_data, best_txt, best_psm = alt_conf, alt_data, alt_txt, alt_psm
+
+    # Per-page script detection & language retry when extra pack available
+    used_langs = langs
+    if doc is not None and best_txt:
+        installed_set = set(langs.split("+")) if langs else {"eng"}
+        page_langs, miss_packs = choose_page_ocr_langs(best_txt, installed=installed_set)
+        for mp in miss_packs:
+            lang_name = OCR_PACKS.get(mp, mp)
+            msg = f"Page {page_no + 1} has {lang_name} text, but Tesseract pack '{mp}' is not installed."
+            if msg not in doc.warnings:
+                doc.warnings.append(msg)
+        if page_langs != langs:
+            used_langs = page_langs
+            rerun_conf, rerun_data, _ = _run_psm_pass(clean, used_langs, best_psm, pytesseract)
+            if rerun_conf >= best_conf - 2.0:
+                best_conf, best_data = rerun_conf, rerun_data
+
+    last_line = None
+    for i, raw_txt in enumerate(best_data.get("text", [])):
+        txt = str(raw_txt).strip()
         if not txt:
             continue
-        line = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
+        fixed_txt, reps = fix_ocr_digits(txt, page_no=page_no)
+        if doc is not None and reps:
+            doc.digit_repairs.extend(reps)
+        line = (best_data["block_num"][i], best_data["par_num"][i], best_data["line_num"][i])
         if last_line is not None:
             b.add("\n" if line != last_line else " ")
             if line[:2] != last_line[:2]:
                 b.add("\n")
         last_line = line
-        box = ((data["left"][i] + x0) / W, (data["top"][i] + y0) / H, data["width"][i] / W, data["height"][i] / H)
-        b.word(txt, page_no, box)
-        c = float(data["conf"][i])
-        if c >= 0:
-            confs.append(c)
-    conf = sum(confs) / len(confs) if confs else 0.0
-    page = Page(page_no, W, H, "ocr", round(conf, 1), round(blur, 1), preview_jpeg=_preview(img))
-    if blur < MIN_BLUR or conf < MIN_CONF:
+        box = (
+            (best_data["left"][i] + x0) / max(w_img, 1),
+            (best_data["top"][i] + y0) / max(h_img, 1),
+            best_data["width"][i] / max(w_img, 1),
+            best_data["height"][i] / max(h_img, 1),
+        )
+        b.word(fixed_txt, page_no, box)
+        c = float(best_data["conf"][i])
+        if 0 <= c < LOW_WORD_CONF and doc is not None:
+            doc.low_conf_words.append({"word": fixed_txt, "page": page_no, "conf": round(c, 1)})
+
+    page = Page(
+        page_no,
+        w_img,
+        h_img,
+        "ocr",
+        round(best_conf, 1),
+        round(blur, 1),
+        preview_jpeg=_preview(img),
+        psm_used=best_psm,
+        ocr_langs=used_langs,
+    )
+    if blur < MIN_BLUR or best_conf < MIN_CONF:
         page.ok = False
         page.problem = "blurry" if blur < MIN_BLUR else "hard to read"
+    if progress_cb is not None:
+        progress_cb(page_no, "ocr")
     return page
 
 
@@ -385,7 +507,7 @@ def _read_pdf_file(path: Path, start_page_no: int, b: _Builder, langs: str, doc:
                     else:
                         if not tesseract_available():
                             raise RuntimeError("This PDF is scanned and Tesseract OCR is not installed.")
-                        doc.pages.append(_ocr_page(img, page_no, b, langs))
+                        doc.pages.append(_ocr_page(img, page_no, b, langs, doc=doc))
                     page_no += 1
         except PDFPasswordIncorrect as e:
             raise ValueError("This PDF is password protected.") from e
@@ -401,7 +523,10 @@ def _read_pdf_file(path: Path, start_page_no: int, b: _Builder, langs: str, doc:
     return page_no, hit_limit
 
 
-def read_document(paths: list[Path]) -> Document:
+def read_document(
+    paths: list[Path],
+    progress_cb: Callable[[int, str], None] | None = None,
+) -> Document:
     """Read files in order. PDFs use their text layer when present, otherwise OCR."""
     doc, b = Document(), _Builder()
     langs = ocr_languages()
@@ -418,6 +543,25 @@ def read_document(paths: list[Path]) -> Document:
             b.add("\n\n")
 
     per_page_timeout = float(os.getenv("PDF_PAGE_TIMEOUT_S", "10"))
+    ocr_timeout = float(os.getenv("OCR_PAGE_TIMEOUT_S", "40"))
+
+    def _run_ocr_with_timeout(img: Image.Image, cur_page: int) -> Page | None:
+        page_b = _Builder()
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        fut = pool.submit(_ocr_page, img, cur_page, page_b, langs, doc, progress_cb)
+        try:
+            page_obj = fut.result(timeout=ocr_timeout)
+        except concurrent.futures.TimeoutError:
+            doc.warnings.append(f"Page {cur_page + 1} timed out during OCR after {ocr_timeout:g}s; partial text kept.")
+            return None
+        finally:
+            pool.shutdown(wait=False)
+        next_page_sep()
+        offset = b.pos
+        b.add("".join(page_b.parts))
+        for w in page_b.words:
+            b.words.append(Word(w.text, w.page, w.box, w.start + offset, w.end + offset))
+        return page_obj
 
     for path in paths:
         path = Path(path)
@@ -445,8 +589,9 @@ def read_document(paths: list[Path]) -> Document:
             img = _open_image(path)
             if not tesseract_available():
                 raise RuntimeError("Tesseract OCR is not installed, so photos cannot be read.")
-            next_page_sep()
-            doc.pages.append(_ocr_page(img, page_no, b, langs))
+            page_res = _run_ocr_with_timeout(img, page_no)
+            if page_res is not None:
+                doc.pages.append(page_res)
             page_no += 1
         elif ext == ".txt":
             next_page_sep()

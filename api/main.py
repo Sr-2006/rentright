@@ -423,6 +423,7 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
     try:
         if paths:
             from ingest import read_document
+            from pipeline.masking import mask as mask_pii
             _on_progress("reading_pages", 0, 1)
             doc = read_document(paths)
             if job.cancelled:
@@ -430,7 +431,26 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
             job.warnings += doc.warnings
             job.pages = [{"index": p.index, "image": p.preview_b64(), "ok": p.ok, "problem": p.problem}
                          for p in doc.pages]
+            job.low_conf_words = list(doc.low_conf_words)
+            if doc.pages:
+                by_p: dict[int, list[str]] = {}
+                for w in doc.words:
+                    by_p.setdefault(w.page, []).append(w.text)
+                job.masked_pages = [
+                    {
+                        "page": p.index,
+                        "source": p.source,
+                        "confidence": p.confidence,
+                        "text": mask_pii(" ".join(by_p.get(p.index, []))).text or mask_pii(doc.text).text,
+                    }
+                    for p in doc.pages
+                ]
+            else:
+                job.masked_pages = [{"page": 0, "source": "text", "confidence": None, "text": mask_pii(doc.text).text}]
             text = doc.text
+        else:
+            from pipeline.masking import mask as mask_pii
+            job.masked_pages = [{"page": 0, "source": "text", "confidence": None, "text": mask_pii(text or "").text}]
         remove_upload_dir(updir)  # the files are no longer needed once read
         updir = None
         job.updir = None
@@ -441,6 +461,7 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
             text, answers, state.llm, state.translator, "en",
             on_progress=_on_progress, on_partial=_on_partial, should_stop=_should_stop,
             state_out=meta_out,
+            low_conf_words=(doc.low_conf_words if doc else None),
         )
         if job.cancelled:
             raise JobCancelled("Check was cancelled.")
@@ -663,6 +684,18 @@ def create_app(llm=None, translator=None) -> Starlette:
         if not job:
             return err(404, "This check has expired or does not exist.", code="job_not_found")
         return JSONResponse({"cancelled": True, "status": job.status})
+
+    async def job_text(request: Request):
+        job = state.store.get(request.path_params["job_id"])
+        if not job:
+            return err(404, "This check has expired or does not exist.", code="job_not_found")
+        return JSONResponse({
+            "job_id": job.id,
+            "status": job.status,
+            "masked": True,
+            "pages": job.masked_pages,
+            "low_conf_words": job.low_conf_words,
+        })
 
     def _report_sync(job: Job, lang: str, base_report=None):
         src = base_report or job.report
@@ -1029,6 +1062,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/analyze", analyze, methods=["POST"]),
         Route("/api/jobs/{job_id}", job_status),
         Route("/api/jobs/{job_id}/cancel", cancel_job, methods=["POST"]),
+        Route("/api/jobs/{job_id}/text", job_text),
         Route("/api/reports/{job_id}", report, methods=["GET"]),
         Route("/api/reports/{job_id}", delete_report, methods=["DELETE"]),
         Route("/api/reports/{job_id}/share", share),
