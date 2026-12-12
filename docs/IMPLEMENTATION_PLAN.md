@@ -1,6 +1,6 @@
 # RentRight — implementation plan
 
-**Status (Nov 2026):** phases 0–9 are built and tested (83 tests). Two changes from the original plan: the API uses Starlette directly instead of FastAPI (FastAPI is built on it), and the web app is plain HTML/CSS/JS instead of React, so no Node.js build is needed and it works offline. What remains is running it with a real local model on collected agreements, and the human reviews of the law set and Kannada text.
+**Status (Dec 2026):** security hardening, async runtime, degraded mode, OCR/doctype checks, 44-provision law set (`11 review_required`), 6-language UI (`226` strings), printable A4 report, accessibility/PWA shell, Help screen, Negotiation kit, Myth check, deterministic gold evaluation harness (`41` items), chatbot baseline kit, and startup `doctor.py` diagnostics are built and tested offline. Live Ollama/IndicTrans2/Indic-OCR quality and human lawyer/native-speaker reviews remain unverified on real agreements until executed with live models and reviewers.
 
 Read `AGENTS.md` first. Each phase ends with acceptance checks; a phase is done only when they pass.
 
@@ -38,7 +38,7 @@ pipeline/
   cli.py          python -m pipeline.cli analyze FILE --area --rent --year
 ingest/           document.py (PDF text layer, OCR, word boxes, quality), preprocess.py
 i18n/             languages.py, translate.py, glossary.json
-api/              main.py (FastAPI), jobs.py
+api/              main.py (Starlette + Uvicorn), jobs.py, html_builder.py
 web/              plain HTML/CSS/JS app
 eval/             dataset format, metrics.py, baseline.py, results/
 ```

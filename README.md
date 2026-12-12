@@ -1,89 +1,60 @@
 # RentRight
 
-Checks a Karnataka residential rental agreement before a tenant signs it. It reads photos or a PDF, decides whether the Karnataka Rent Act applies, flags risky clauses against a verified set of legal provisions, and explains each one in English or Kannada, Hindi, Telugu, Tamil and Malayalam. It runs entirely on a laptop with a local model; phones on the same Wi-Fi open it in the browser.
+Local-first residential rental agreement reviewer for tenants in Bengaluru and across Karnataka.
 
-Information, not legal advice.
+RentRight reads a rental agreement (photos, scanned PDFs, DOCX, or pasted text), checks key numbers against statutory thresholds and model-law benchmarks, flags one-sided clauses, spots missing terms, computes move-in/move-out costs and calendar dates, drafts polite negotiation wording, answers common tenancy myths from a fixed verified set, and explains findings in English, Kannada, Hindi, Telugu, Tamil, or Malayalam. It informs tenants; **it is not legal advice**.
 
-## Quick start (your laptop)
+## What RentRight does — and what is NOT proven
 
-1. Install **Python 3.11+**, **Tesseract OCR** with the language packs you need (`kan`, `hin`, `tel`, `tam`, `mal`), and **Ollama** (https://ollama.com).
-2. Pull a local model: `ollama pull <model>` (about 4B parameters for 8 GB RAM, 7–9B for 16 GB).
-3. `cp .env.example .env` and set `OLLAMA_MODEL` to that model's name.
-4. Start: `./run.sh` (macOS/Linux) or `.\run.ps1` (Windows). It installs packages, checks Ollama, OCR and translation, warms the model, and prints a link for phones.
-5. For translation: `pip install -r requirements-translation.txt` (IndicTrans2, about 2 GB on first use; one model pair serves all five languages).
+- **Verified safeguards**: Every legal flag cites a fixed entry from [legal_reference_set.json](data/legal_reference_set.json) or [reference_patterns.json](data/reference_patterns.json), passes `pipeline/validator.py`, and must match exact quoted words in your agreement. Deterministic math, dates, applicability gating (`pipeline/gate.py`), statutory rules (`pipeline/rules.py`), vague-wording notes (`pipeline/wording.py`), and missing-topic gaps (`pipeline/gaps.py`) run without any LLM.
+- **Not proven and must stay labelled so**: Real Ollama quality and speed, real IndicTrans2 output, OCR of Kannada, Telugu, Tamil and Malayalam photographs, the correctness of every drafted translation, and the 11 `review_required` law entries. This repository builds the offline verification and human-review harness to evaluate and audit them honestly rather than claiming unverified accuracy.
 
-**Try it without a model:** `LLM_PROVIDER=fake TRANSLATOR=fake python -m api.main`. The fake model uses simple keyword rules, so it is only for trying the screens, not real analysis.
+## Install & Run on Windows (works in paths with spaces and brackets)
 
-**Command line:** `python -m pipeline.cli analyze agreement.pdf --area bengaluru --year 2019` (add `--lang kn`, `--json`).
-
-## How it works
-
-```
-photos / PDF ─► OCR (Tesseract eng+kan, OpenCV clean-up, quality check)
-            ─► mask Aadhaar, PAN, phone, names
-            ─► split into clauses ─► (clauses in an Indian script → English, IndicTrans2)
-            ─► local LLM: categories, key terms
-            ─► applicability gate: does the Karnataka Rent Act apply?      (rules, no LLM)
-            ─► rule checks: deposit, registration, notice, late fee, ...   (rules, no LLM)
-            ─► LLM judgment: only from retrieved provisions, must quote the clause word for word
-            ─► validator: drops any citation or label the law set cannot support
-            ─► vague-wording notes, explanations ─► report (English or one of five languages)
+```powershell
+Set-Location "D:\Your Folder [copy]\rentright"
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+powershell -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-## Layout
+Open `http://localhost:8000` (check diagnostics first with `.\.venv\Scripts\python.exe tools/doctor.py`). See [Troubleshooting](docs/TROUBLESHOOTING.md) for Ollama, Tesseract language packs (`eng`, `kan`, `hin`, `tel`, `tam`, `mal`), and IndicTrans2 setup.
 
+## Privacy Defaults & Data Handling
+
+Details live in [docs/PRIVACY.md](docs/PRIVACY.md) and match `.env.example` defaults:
+- `RENTRIGHT_STRICT_LOCAL=1` (blocks cloud providers unless explicitly opted in).
+- `LLM_CACHE=off` (nothing written to `.cache/llm/` unless enabled; cached entries expire after `CACHE_TTL_HOURS=24`).
+- `RETENTION_HOURS=24` and `MAX_PREVIEW_MB=500` (in-memory reports and page images only; uploaded files are shredded immediately after reading).
+- All personal identifiers (`[TENANT]`, `[LANDLORD]`, `[PHONE]`, `[AADHAAR]`, `[PAN]`, `[EMAIL]`, `[ADDRESS]`) are masked before any model call.
+
+## Key Routes & Features
+
+- `/` — Start screen (Photos / PDF & DOCX / Paste + preflight checks), Progress screen (queue, ETA, cancel, early preview), Report screen (`Which law protects me?`, editable `Confirm facts`, `Ask for these first`, clause filters/search/bilingual toggle, `Gaps`, `Money view`, `.ics` Calendar, `Words you can use` negotiation builder, `Myth check`, `Privacy and safety receipt`).
+- `/evidence` (`GET /api/evidence`) — Measured evaluation summary, zero-hallucination invariant, and human-scored comparison against ChatGPT/Gemini/Claude.
+- `/help` (`GET /api/help`) — Verified NALSA (`tel:15100`) and KSLSA legal aid contacts (`data/help_contacts.json`) and document checklist.
+- `GET /api/reports/{job_id}/print?lang=xx&large=1` — Self-contained offline A4 printable report.
+
+## Tests & Verification Commands
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m eval.run_eval --mode fake
+.\.venv\Scripts\python.exe tools/lawset_lint.py
+.\.venv\Scripts\python.exe tools/check_py311.py
+.\.venv\Scripts\python.exe tools/verify_all.py
 ```
-data/legal_reference_set.json   44 verified provisions (the only law the tool may cite)
-data/reference_patterns.json    5 one-sided clause patterns with no matching law
-data/vague_terms.json           phrases flagged as vague wording
-data/law_text/                  official section text you add, shown when a citation is tapped
-pipeline/                       masking, splitter, categorise, extract, gate, rules, judge, validator,
-                                wording, explain, report, run, ask, cli, warmup, demo (fake model)
-pipeline/llm/                   Ollama (default), Gemini (optional), fake; cache; retries; masking guard
-pipeline/prompts/               versioned prompts
-ingest/                         PDF text layer or OCR, word boxes, page quality
-i18n/                           language registry, translation with protected tokens, legal glossary
-api/                            Starlette server: jobs, reports, share sheet, ask, law text, health
-web/                            phone web app (plain HTML/CSS/JS, no build step), six languages
-eval/                           scoring, chatbot baselines, OCR error rate, societal report
-tests/                          unit, pipeline, OCR, API and translation tests
-docs/IMPLEMENTATION_PLAN.md     build plan
-AGENTS.md                       rules for coding agents
-```
 
-## Tests
+## Project Documentation
 
-```
-python -m unittest        # or: pytest
-```
-
-The OCR tests need Tesseract; the browser was checked separately with Playwright.
-
-## Privacy
-
-- **Local by default**: `RENTRIGHT_STRICT_LOCAL=1` refuses cloud providers (`gemini`) unless you explicitly set `RENTRIGHT_STRICT_LOCAL=0`.
-- **Cache off by default**: `LLM_CACHE=off` by default; no model output or quotes are written to `.cache/llm/` unless you turn `LLM_CACHE=on` for development/evaluation (entries expire after `CACHE_TTL_HOURS=24`).
-- **Uploads deleted immediately**: Temporary upload folders are deleted right after pages are read; orphaned folders older than 1 hour are swept on startup.
-- **Previews in memory only**: Page previews stay in RAM only (capped at 500 MB) and expire after `RETENTION_HOURS=24` hours or immediately when you click Delete (`DELETE /api/reports/{id}`).
-- **Masked before any model call**: Personal details are masked before any model (even local Ollama) sees the text. See [docs/PRIVACY.md](docs/PRIVACY.md).
-
-## Before the demo
-
-- Run `python -m pipeline.warmup` to load the model.
-- For offline demo caching only, you may opt in with `LLM_CACHE=on` in `.env` and clear `.cache/llm/` afterwards.
-- Have `data/law_text/` filled for the sections you will show.
-
-## Build status
-
-- [x] Applicability gate, rule checks, citation validator
-- [x] Reference patterns and vague-wording detector
-- [x] Local LLM layer (Ollama), optional Gemini, fake model, cache
-- [x] Text pipeline with evidence quotes, key facts, clause navigator data
-- [x] OCR for photos and PDFs, page quality check, clause highlighting on the page
-- [x] Languages: interface, report translation and source-document translation for Kannada, Hindi, Telugu, Tamil and Malayalam
-- [x] API server and phone web app
-- [x] Ask your agreement (grounded answers, false-premise correction)
-- [x] Evaluation scripts and societal report
-- [ ] Run with your local model on real agreements and record results
-- [ ] **Native-speaker review of the glossary and interface text in each of the five languages** (`i18n/glossary.json` and `web/i18n/*.json` are all marked unreviewed)
-- [ ] Law-student review of the law set; fill `data/law_text/`
+- [Architecture Overview](docs/ARCHITECTURE.md)
+- [5-Minute Demo Walkthrough](docs/DEMO_SCRIPT.md)
+- [Privacy Policy & Data Handling](docs/PRIVACY.md)
+- [Evaluation Protocol & Gold Set](docs/EVAL_PROTOCOL.md)
+- [Lawyer Review Sheet (11 pending entries)](docs/LAWYER_REVIEW.md)
+- [Native-Speaker UI Translation Review](docs/NATIVE_REVIEW.md)
+- [Troubleshooting & Setup](docs/TROUBLESHOOTING.md)
+- [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)
+- [Agent Decisions Log](docs/AGENT_DECISIONS.md)
+- [Blocked / Host Limits](docs/BLOCKED.md)
