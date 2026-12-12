@@ -66,3 +66,10 @@ jobs:
           playwright install chromium
       - name: Run browser checks
         run: pytest -q -m e2e --timeout=120
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image (no push)
+        run: docker build -t rentright:ci .

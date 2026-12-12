@@ -112,9 +112,36 @@ def sniff_magic(ext: str, head: bytes) -> bool:
     return False
 
 
+def find_tesseract() -> str | None:
+    """Discover tesseract executable (TESSERACT_CMD env, PATH, then standard Windows locations)."""
+    candidates: list[str] = []
+    env_cmd = os.getenv("TESSERACT_CMD", "").strip()
+    if env_cmd:
+        candidates.append(env_cmd)
+    which_cmd = shutil.which("tesseract")
+    if which_cmd:
+        candidates.append(which_cmd)
+    candidates.extend([
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+        r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+    ])
+    for cand in candidates:
+        if cand and Path(cand).is_file():
+            return str(cand)
+    return which_cmd
+
+
+def _configure_pytesseract() -> None:
+    cmd = find_tesseract()
+    if cmd:
+        import pytesseract
+        pytesseract.pytesseract.tesseract_cmd = cmd
+
+
 def ocr_languages() -> str:
     """The Tesseract language string, with whichever Indian packs are installed."""
     try:
+        _configure_pytesseract()
         import pytesseract
         langs = set(pytesseract.get_languages(config=""))
     except (ImportError, OSError, RuntimeError):
@@ -129,7 +156,7 @@ def missing_ocr_packs() -> list[str]:
 
 
 def tesseract_available() -> bool:
-    return shutil.which("tesseract") is not None
+    return find_tesseract() is not None
 
 
 def _preview(img: Image.Image) -> bytes:
@@ -265,6 +292,7 @@ class _Builder:
 
 
 def _ocr_page(img: Image.Image, page_no: int, b: _Builder, langs: str) -> Page:
+    _configure_pytesseract()
     import pytesseract
     W, H = img.size
     gray = pp.to_gray(img)
