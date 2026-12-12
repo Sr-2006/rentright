@@ -327,7 +327,7 @@ def _analyse_inner(
     }
 
     rule_flags = rules.run_all(terms, g.status)
-    gaps_res = detect_gaps(clauses)
+    gaps_res = detect_gaps(clauses, terms=terms)
     money_view = build_money_view(terms, clauses=clauses, sources=sources)
     date_events = build_key_dates(terms)
     myth_cards = report_myth_cards(clauses)

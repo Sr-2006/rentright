@@ -218,8 +218,8 @@ def main() -> int:
                 "",
             ]
         lines += [
-            "## Boundary Question 1: 12-month registration threshold",
-            "- **Current wording shown**: Many sources say a lease of 12 months or more is registered. Ask whether this one will be, or keep it to 11 months.",
+            "## Boundary Question 1: 12-month and 11-month + renewal registration threshold",
+            "- **Current wording shown**: Many sources say a lease of 12 months or more is registered. Ask whether this one will be, or keep it to 11 months. (Applies to exact 12-month terms and 11-month terms with automatic renewal.)",
             "- **Reviewer verdict / date / initials**: `____________________ / __________ / ______`",
             "",
             "## Boundary Question 2: Leave-and-licence agreements",

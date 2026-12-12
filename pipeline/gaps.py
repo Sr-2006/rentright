@@ -34,7 +34,38 @@ def _any_match(patterns: list[str], text: str) -> bool:
     return False
 
 
-def detect_gaps(clauses: list[Clause], gaps_path: Path | None = None) -> GapsResult:
+def detect_boundary_gap(terms) -> GapOut | None:
+    """Soft gap note (NOT a legal flag) for 12-month or 11-month-auto-renewal registration boundaries."""
+    if terms is None:
+        return None
+    tm = getattr(terms, "term_months", None)
+    reg = getattr(terms, "registered", None)
+    ren = getattr(terms, "renewal", None)
+    is_12m_boundary = (tm == 12 and reg is not True)
+    is_11m_renewal = (tm == 11 and ren == "automatic")
+    if not (is_12m_boundary or is_11m_renewal):
+        return None
+    note = (
+        "Many sources say a lease of 12 months or more is registered. "
+        "Ask whether this one will be, or keep it to 11 months."
+    )
+    return GapOut(
+        id="GAP-12M-BOUNDARY",
+        topic="registration_boundary",
+        title="12-month registration boundary",
+        status="partial",
+        status_note=note,
+        why_it_matters=(
+            "Registration expectations around a 12-month term or an automatic renewal extending past "
+            "one year can affect stamp duty and proof in court."
+        ),
+        ask="Will this agreement be registered at the Sub-Registrar's office, or kept to 11 months?",
+        see_also=[citation("TPA-107"), citation("RA-17-49")],
+        review_required=True,
+    )
+
+
+def detect_gaps(clauses: list[Clause], gaps_path: Path | None = None, terms=None) -> GapsResult:
     """Inspect English clause text for missing or partial common rental topics.
 
     Never calls an LLM, never produces a Flag, and never uses validator labels.
@@ -91,5 +122,10 @@ def detect_gaps(clauses: list[Clause], gaps_path: Path | None = None) -> GapsRes
         all_items.append(item)
         if status in ("not_found", "partial"):
             shown.append(item)
+
+    boundary = detect_boundary_gap(terms)
+    if boundary is not None:
+        all_items.append(boundary)
+        shown.append(boundary)
 
     return GapsResult(all_items=all_items, shown=shown)
