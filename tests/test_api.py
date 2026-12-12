@@ -134,7 +134,10 @@ class TestAPI(unittest.TestCase):
         st, r = self.submit({"area": "bengaluru"}, [("blank.png", blank.read_bytes())])
         s = self.wait(r["job_id"])
         self.assertEqual(s["status"], "failed")
-        self.assertIn("No readable", s["error"])
+        if tesseract_available():
+            self.assertIn("No readable", s["error"])
+        else:
+            self.assertIn("Tesseract", s["error"])
         self.assertEqual(self.uploads_left(), [])
 
     def test_rejects_bad_requests(self):

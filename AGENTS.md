@@ -18,8 +18,14 @@ The build plan is `docs/IMPLEMENTATION_PLAN.md`. Work on one phase at a time, in
 10. **Wording notes are not legal flags.** Vague-wording notes come from `data/vague_terms.json` via `pipeline/wording.py`, are shown separately, and make no claim about the law.
 11. **Never write law text.** Section text shown to users comes only from files the user places in `data/law_text/`, copied verbatim from the official source. If a file is missing, show the citation and link only.
 12. **Languages are English plus the five in `i18n/languages.py`** (Kannada, Hindi, Telugu, Tamil, Malayalam). Nothing outside that file names a single language: add a language there, not with an `if lang == ...`. Act names, section numbers, entry ids, amounts and dates are never translated. Translated legal wording stays marked unreviewed until a native speaker checks it.
-13. **Uploads are deleted** after the report is generated. Never log raw agreement text or personal data.
+13. **Uploads are deleted** after the report is generated. Never log raw agreement text or personal data, and never store raw agreement text or PII in cache files, error messages, or test snapshots.
 14. **Secrets** live in `.env` (see `.env.example`) and are never committed.
+15. **New data files stay honest.** Any new data files (`data/gaps.json`, `data/myths.json`, `data/negotiation_templates.json`, `data/help_contacts.json`) must set `review_required: true` on every item, cite only ids that already exist in the law set, and contain no quoted statute text. Never flip any `reviewed` flag in `i18n/glossary.json` to `true`.
+16. **New features are not legal flags.** Gaps, money view, calendar, and negotiation kit are NOT flags, never bypass `pipeline/validator.py`, and must never use the words `illegal`, `unlawful`, or `void`. No fallback may show an unvalidated flag.
+17. **Python 3.11 on Windows.** Run `python tools/check_py311.py` after every change (no backslashes inside f-string expressions). Use `encoding="utf-8"` on every text file open, use `pathlib`, avoid POSIX-only calls, and do not rely on Python 3.12+ features.
+18. **No network in tests.** Real-model tests use recorded cassettes or are marked `@pytest.mark.live` and skipped unless `RR_LIVE=1`.
+19. **Strict scope.** No payments, no star ratings of named people, no storage of Aadhaar or ID images, no legal-notice generation (Advocates Act risk), no case-law search, no cloud LLM by default, and no overall verdict such as `safe to sign`.
+20. **Targeted lint only.** Do not bulk-run `ruff --fix`; run `ruff check` only on changed files.
 
 ## Code conventions
 
@@ -27,7 +33,7 @@ The build plan is `docs/IMPLEMENTATION_PLAN.md`. Work on one phase at a time, in
 - Keep the existing tests green: `python -m pytest` (or `python -m unittest`). Add tests for every new module.
 - Prompts live in `pipeline/prompts/*.md` with a version line at the top; bump it when the prompt changes.
 - Server: Starlette (`api/main.py`), served with Uvicorn.
-- Frontend: plain HTML, CSS and JavaScript in `web/`, no build step and no external requests (works offline). All interface text lives in `web/i18n/en.json` and `kn.json`; every key must exist in both.
+- Frontend: plain HTML, CSS and JavaScript in `web/`, no build step and no external requests (works offline). All interface text lives in `web/i18n/*.json` for all six languages with identical keys and placeholders.
 - Small commits, one per finished step, with a clear message.
 
 ## When you finish a phase

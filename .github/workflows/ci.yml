@@ -1,0 +1,68 @@
+name: RentRight CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Tesseract (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
+
+      - name: Install Tesseract (Windows)
+        if: runner.os == 'Windows'
+        run: choco install tesseract -y
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Check Python 3.11 f-string compatibility
+        run: python tools/check_py311.py
+
+      - name: Lint changed Python files
+        shell: bash
+        run: |
+          CHANGED=$(git diff --name-only HEAD~1..HEAD -- '*.py' 2>/dev/null || true)
+          if [ -n "$CHANGED" ]; then
+            ruff check $CHANGED
+          else
+            echo "No changed Python files to lint."
+          fi
+
+      - name: Run pytest suite
+        run: pytest -q --timeout=120
+
+  browser:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies and Playwright browser
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          playwright install chromium
+      - name: Run browser checks
+        run: pytest -q -m e2e --timeout=120
