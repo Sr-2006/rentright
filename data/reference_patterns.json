@@ -1,0 +1,54 @@
+{
+  "_meta": {
+    "purpose": "One-sided clause patterns that no entry in legal_reference_set.json covers. A flag citing one of these may only use the label ONE_SIDED_VS_REFERENCE and must never describe the clause as illegal.",
+    "source": "Adapted from the unfair-term categories of CLAUDETTE (Lippi et al., Artificial Intelligence and Law, 2019) and fitted to rental agreements. These are fairness patterns, not legal rules.",
+    "version": "1.0"
+  },
+  "patterns": [
+    {
+      "id": "REF-UNILATERAL-CHANGE",
+      "authority_type": "reference_pattern",
+      "clause_categories": ["rent_and_charges", "maintenance_repairs", "other"],
+      "pattern": "The landlord can change rent, charges, house rules or other terms alone, without the tenant's agreement or a set limit.",
+      "example_wording": "The Lessor may revise the maintenance charges and rules from time to time.",
+      "why_it_matters": "Terms you agreed to can change after you sign, with no limit on how much.",
+      "ask": "Can any change need my written agreement, or be capped at a fixed amount?"
+    },
+    {
+      "id": "REF-UNILATERAL-TERMINATION",
+      "authority_type": "reference_pattern",
+      "clause_categories": ["lock_in_termination", "eviction_default"],
+      "pattern": "The landlord can end the agreement at any time or for any reason, while the tenant is bound by a lock-in or a longer notice.",
+      "example_wording": "The Lessor may terminate this agreement at any time without assigning any reason.",
+      "why_it_matters": "You may have to move out at short notice even if you follow every term.",
+      "ask": "Can the landlord's right to end the agreement match mine, with the same notice and lock-in?"
+    },
+    {
+      "id": "REF-LIABILITY-WAIVER",
+      "authority_type": "reference_pattern",
+      "clause_categories": ["maintenance_repairs", "damage_wear_and_tear", "other"],
+      "pattern": "The landlord is not responsible for any loss, damage or injury, including loss caused by the landlord's own failure to repair.",
+      "example_wording": "The Lessor shall not be responsible for any loss or damage to the Lessee's belongings for any reason whatsoever.",
+      "why_it_matters": "If a leak or faulty wiring the landlord should have fixed damages your things, the agreement says you bear the loss.",
+      "ask": "Can this exclude only loss I cause, not loss from repairs the landlord is responsible for?"
+    },
+    {
+      "id": "REF-DISPUTE-FORUM",
+      "authority_type": "reference_pattern",
+      "clause_categories": ["other"],
+      "pattern": "Disputes go only to an arbitrator chosen by the landlord alone, or only to courts in a place convenient to the landlord.",
+      "example_wording": "All disputes shall be referred to a sole arbitrator appointed by the Lessor.",
+      "why_it_matters": "The person deciding a dispute may not be neutral, or you may have to travel to raise one.",
+      "ask": "Can disputes go to an arbitrator we both agree on, or to the local courts?"
+    },
+    {
+      "id": "REF-TERMS-OUTSIDE-AGREEMENT",
+      "authority_type": "reference_pattern",
+      "clause_categories": ["other"],
+      "pattern": "The tenant is bound by rules or terms that are not written in the agreement, such as rules to be notified later, just by occupying the premises.",
+      "example_wording": "The Lessee shall abide by all rules framed by the Lessor or the association, as notified from time to time.",
+      "why_it_matters": "You are agreeing to rules you have not seen.",
+      "ask": "Can I have a copy of every rule I am agreeing to, attached to the agreement?"
+    }
+  ]
+}

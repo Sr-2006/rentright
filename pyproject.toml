@@ -1,0 +1,24 @@
+[project]
+name = "rentright"
+version = "0.1.0"
+description = "Checks Karnataka rental agreements against verified law and explains risks in Kannada or English."
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.6", "starlette>=0.37", "uvicorn>=0.29", "python-multipart>=0.0.9", "python-dotenv>=1.0",
+  "pytesseract>=0.3.10", "opencv-python-headless>=4.9", "numpy>=1.26", "pillow>=10.2", "pdfplumber>=0.11",
+  "pypdfium2>=4.28", "qrcode>=7.4",
+]
+
+[project.optional-dependencies]
+kannada = ["torch", "transformers>=4.40", "sentencepiece", "IndicTransToolkit"]
+gemini = ["google-genai"]
+dev = ["pytest", "ruff", "reportlab", "scikit-learn", "pillow-heif"]
+
+[tool.setuptools]
+packages = ["pipeline", "pipeline.llm", "pipeline.prompts", "ingest", "i18n", "api", "eval"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120

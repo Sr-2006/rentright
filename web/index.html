@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D2A5B">
+<title>RentRight</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="22" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="9" y="10" width="14" height="4" rx="1" fill="#FFE58A"/><path d="M9 19h14M9 23h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span data-t="app_name">RentRight</span>
+  </div>
+  <div class="lang">
+    <label class="sr-only" for="lang-select" data-t="language">Language</label>
+    <select id="lang-select">
+      <option value="en" lang="en">English</option>
+      <option value="kn" lang="kn">ಕನ್ನಡ</option>
+      <option value="hi" lang="hi">हिंदी</option>
+      <option value="te" lang="te">తెలుగు</option>
+      <option value="ta" lang="ta">தமிழ்</option>
+      <option value="ml" lang="ml">മലയാളം</option>
+    </select>
+  </div>
+</header>
+
+<main id="app">
+  <!-- Start: add the agreement and answer three questions -->
+  <section id="start" class="screen">
+    <p class="tagline" data-t="tagline"></p>
+
+    <div class="block">
+      <h2 data-t="add_title"></h2>
+      <div class="add-buttons">
+        <label class="btn primary">
+          <input id="camera" type="file" accept="image/*" capture="environment" multiple hidden>
+          <span data-t="take_photos"></span>
+        </label>
+        <label class="btn">
+          <input id="files" type="file" accept="image/*,application/pdf" multiple hidden>
+          <span data-t="choose_files"></span>
+        </label>
+      </div>
+      <p id="page-count" class="muted" hidden></p>
+      <ol id="thumbs" class="thumbs"></ol>
+      <details id="paste">
+        <summary data-t="paste_tab"></summary>
+        <textarea id="text" rows="8" data-tp="paste_placeholder"></textarea>
+      </details>
+    </div>
+
+    <form id="questions" class="block">
+      <h2 data-t="questions_title"></h2>
+      <p class="muted" data-t="questions_why"></p>
+      <label class="field"><span data-t="q_rent"></span>
+        <input name="rent" inputmode="numeric" pattern="[0-9,]*" autocomplete="off">
+        <small data-t="q_rent_hint"></small>
+      </label>
+      <fieldset class="field"><legend data-t="q_age"></legend>
+        <label class="choice"><input type="radio" name="age" value="new"><span data-t="age_new"></span></label>
+        <label class="choice"><input type="radio" name="age" value="old"><span data-t="age_old"></span></label>
+        <label class="choice"><input type="radio" name="age" value="unknown" checked><span data-t="age_unknown"></span></label>
+      </fieldset>
+      <label class="field"><span data-t="q_area"></span>
+        <select name="area">
+          <option value="bengaluru" data-t="area_bengaluru"></option>
+          <option value="other_corporation" data-t="area_other_corporation"></option>
+          <option value="city_municipal_council" data-t="area_city_municipal_council"></option>
+          <option value="other" data-t="area_other"></option>
+        </select>
+      </label>
+      <fieldset class="field"><legend data-t="q_use"></legend>
+        <label class="choice"><input type="radio" name="use" value="residential" checked><span data-t="use_residential"></span></label>
+        <label class="choice"><input type="radio" name="use" value="commercial"><span data-t="use_commercial"></span></label>
+      </fieldset>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <button type="submit" class="btn primary wide" data-t="check"></button>
+    </form>
+  </section>
+
+  <!-- Progress -->
+  <section id="progress" class="screen" hidden>
+    <ol class="stages" id="stages"></ol>
+    <p class="muted" data-t="working_note"></p>
+  </section>
+
+  <!-- Failure -->
+  <section id="failed" class="screen" hidden>
+    <h2 data-t="failed"></h2>
+    <p id="fail-msg" class="error"></p>
+    <button type="button" class="btn primary" data-action="restart" data-t="try_again"></button>
+  </section>
+
+  <!-- Report -->
+  <section id="report" class="screen" hidden>
+    <div class="summary">
+      <h2 data-t="summary_title"></h2>
+      <div class="counts">
+        <button type="button" class="count attention" data-filter="attention"><b id="n-attention">0</b><span data-t="need_attention"></span></button>
+        <button type="button" class="count noting" data-filter="noting"><b id="n-noting">0</b><span data-t="worth_noting"></span></button>
+        <button type="button" class="count standard" data-filter="all"><b id="n-standard">0</b><span data-t="look_standard"></span></button>
+      </div>
+      <p id="gate" class="gate"></p>
+      <p id="n-notes" class="muted"></p>
+      <ul id="problems" class="problems"></ul>
+    </div>
+
+    <div class="block">
+      <h2 data-t="glance"></h2>
+      <dl id="facts" class="facts"></dl>
+    </div>
+
+    <div class="block">
+      <div class="clauses-head">
+        <h2 data-t="clauses"></h2>
+        <div class="filters" role="group">
+          <button type="button" data-filter="attention" data-t="filter_attention"></button>
+          <button type="button" data-filter="noting" data-t="filter_noting"></button>
+          <button type="button" data-filter="all" data-t="filter_all"></button>
+        </div>
+      </div>
+      <ol id="clauses" class="clauses"></ol>
+    </div>
+
+    <div class="block">
+      <h2 data-t="actions"></h2>
+      <div class="actions">
+        <a id="whatsapp" class="btn primary" target="_blank" rel="noopener" data-t="share_whatsapp"></a>
+        <button type="button" class="btn" id="copy" data-t="copy_questions"></button>
+        <a id="sheet" class="btn" target="_blank" rel="noopener" data-t="print_sheet"></a>
+      </div>
+    </div>
+
+    <form id="ask" class="block">
+      <h2 data-t="ask_title"></h2>
+      <div class="ask-row">
+        <input name="q" autocomplete="off" data-tp="ask_placeholder">
+        <button type="submit" class="btn primary" data-t="ask_button"></button>
+      </div>
+      <div id="answer" class="answer" hidden></div>
+    </form>
+
+    <div class="block end">
+      <button type="button" class="btn" data-action="restart" data-t="new_check"></button>
+      <button type="button" class="btn danger" id="delete" data-t="delete"></button>
+    </div>
+  </section>
+</main>
+
+<dialog id="law">
+  <form method="dialog">
+    <h3 id="law-title"></h3>
+    <div id="law-body" class="law-body"></div>
+    <p><a id="law-source" target="_blank" rel="noopener" data-t="open_source"></a></p>
+    <button class="btn" data-t="close"></button>
+  </form>
+</dialog>
+
+<dialog id="pageview">
+  <form method="dialog">
+    <div class="pagewrap"><img id="page-img" alt=""><div id="page-marks"></div></div>
+    <button class="btn" data-t="close"></button>
+  </form>
+</dialog>
+
+<footer class="foot" data-t="footer"></footer>
+<script src="app.js"></script>
+</body>
+</html>

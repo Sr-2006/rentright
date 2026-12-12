@@ -1,0 +1,5 @@
+pytest
+ruff
+reportlab
+scikit-learn
+pillow-heif

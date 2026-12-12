@@ -1,0 +1,167 @@
+{
+  "_about": "Expected result for sample_agreement.txt. A flag matches when its clause number and label match and it cites at least one id from entry_ids_any. Clauses not listed must produce no flag. Wording notes are listed separately; they are not flags.",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 25000,
+    "completion_year": 2019,
+    "use": "residential"
+  },
+  "expected_gate": "does_not_apply",
+  "expected_terms": {
+    "monthly_rent": 25000,
+    "deposit": 250000,
+    "term_months": 11,
+    "tenant_notice_days": 60,
+    "landlord_notice_days": 30,
+    "late_fee_annual_pct": 24,
+    "holdover_rent_multiple": 2,
+    "tenant_repair_items_include": [
+      "structural",
+      "wiring",
+      "plumbing_pipes"
+    ],
+    "start_date": "2026-06-01",
+    "end_date": "2027-04-30",
+    "lock_in_months": 6,
+    "escalation_pct": 5,
+    "renewal": "by_mutual_consent",
+    "renewal_notice_days": null
+  },
+  "expected_masking": [
+    "9999 8888 7777",
+    "ABCDE1234F",
+    "9876543210",
+    "Ramesh Kumar",
+    "Anil Rao"
+  ],
+  "expected_flags": [
+    {
+      "clause": 3,
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-11-1"
+      ],
+      "source": "rule"
+    },
+    {
+      "clause": 5,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "MTA-15-2-6"
+      ],
+      "source": "rule"
+    },
+    {
+      "clause": 6,
+      "label": "DEPARTS_FROM_LEGAL_DEFAULT",
+      "entry_ids_any": [
+        "TPA-108m"
+      ],
+      "source": "llm",
+      "also_acceptable": {
+        "label": "DEPARTS_FROM_BENCHMARK",
+        "entry_ids_any": [
+          "MTA-15-1-16"
+        ]
+      }
+    },
+    {
+      "clause": 7,
+      "label": "CONFLICTS_WITH_BINDING_LAW",
+      "entry_ids_any": [
+        "CA-74"
+      ],
+      "source": "llm"
+    },
+    {
+      "clause": 8,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "TPA-106"
+      ],
+      "source": "rule"
+    },
+    {
+      "clause": 9,
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-17"
+      ],
+      "source": "llm"
+    },
+    {
+      "clause": 10,
+      "label": "DEPARTS_FROM_LEGAL_DEFAULT",
+      "entry_ids_any": [
+        "TPA-111-114A"
+      ],
+      "source": "llm"
+    },
+    {
+      "clause": 11,
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-20"
+      ],
+      "source": "llm"
+    },
+    {
+      "clause": 15,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "REF-LIABILITY-WAIVER"
+      ],
+      "source": "llm"
+    },
+    {
+      "clause": 16,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "REF-UNILATERAL-CHANGE",
+        "REF-TERMS-OUTSIDE-AGREEMENT"
+      ],
+      "source": "llm"
+    },
+    {
+      "clause": 17,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "REF-DISPUTE-FORUM"
+      ],
+      "source": "llm"
+    }
+  ],
+  "must_not_flag": [
+    {
+      "clause": 1,
+      "reason": "11 months: registration not compulsory"
+    },
+    {
+      "clause": 4,
+      "reason": "late-fee rule KRA-16 applies only when the gate says 'applies'"
+    },
+    {
+      "clause": 14,
+      "reason": "2x holdover is within the 2x-4x benchmark"
+    },
+    {
+      "any_clause": true,
+      "entry_prefix": "KRA-",
+      "reason": "gate is does_not_apply, so no Karnataka Rent Act citation except gate entries"
+    }
+  ],
+  "expected_wording_notes": [
+    {
+      "clause": 3,
+      "phrase": "any dues"
+    },
+    {
+      "clause": 16,
+      "phrase": "from time to time"
+    },
+    {
+      "clause": 16,
+      "phrase": "sole discretion"
+    }
+  ]
+}

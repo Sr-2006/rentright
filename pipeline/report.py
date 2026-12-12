@@ -1,0 +1,144 @@
+"""The report a tenant sees, as Pydantic models (serialised to JSON for the API and web app)."""
+from datetime import datetime, timezone
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from .lawset import default_lawset, default_refset
+
+LAW_TEXT_DIR = Path(__file__).resolve().parent.parent / "data" / "law_text"
+
+LABEL_TEXT = {
+    "CONFLICTS_WITH_BINDING_LAW": "Conflicts with law",
+    "ONE_SIDED_VS_REFERENCE": "One-sided",
+    "DEPARTS_FROM_LEGAL_DEFAULT": "Differs from the legal default",
+    "DEPARTS_FROM_BENCHMARK": "Differs from the model-law benchmark",
+}
+SEVERITY = {"CONFLICTS_WITH_BINDING_LAW": 3, "ONE_SIDED_VS_REFERENCE": 2,
+            "DEPARTS_FROM_LEGAL_DEFAULT": 1, "DEPARTS_FROM_BENCHMARK": 1}
+GATE_TEXT = {
+    "applies": "The Karnataka Rent Act applies to these premises.",
+    "likely_does_not_apply": "The Karnataka Rent Act likely does not apply to these premises, so general law is used.",
+    "does_not_apply": "The Karnataka Rent Act does not apply to these premises, so general law is used.",
+    "uncertain": "It is not certain whether the Karnataka Rent Act applies, so only general law is used for the flags.",
+}
+DISCLAIMER = ("This is information, not legal advice. For a dispute, contact a lawyer or the District Legal "
+              "Services Authority, which offers free legal aid.")
+NOTIFICATIONS_NOTE = "Government exemption notifications under the Karnataka Rent Act were not checked."
+
+
+class Citation(BaseModel):
+    id: str
+    kind: str                 # "law" | "reference"
+    title: str                # "Transfer of Property Act, 1882, s.106" or the pattern
+    source_url: str | None = None
+    verify: bool = False      # entry still needs verification
+    has_text: bool = False    # official text available in data/law_text/
+
+
+class Explanation(BaseModel):
+    what_it_says: str
+    why_it_matters: str
+    ask: str
+
+
+class FlagOut(BaseModel):
+    label: str
+    label_text: str
+    severity: int
+    source: str
+    message: str
+    citations: list[Citation]
+    explanation: Explanation
+    evidence: str | None = None
+    span: tuple[int, int] | None = None       # within the clause text shown
+    doc_span: tuple[int, int] | None = None   # within the original document (for page highlights)
+
+
+class NoteOut(BaseModel):
+    phrase: str
+    why: str
+    span: tuple[int, int]
+
+
+class ClauseOut(BaseModel):
+    index: int
+    number: str | None
+    kind: str
+    category: str
+    text: str
+    original_text: str | None = None
+    source_language: str | None = None
+    start: int
+    end: int
+    status: str               # "attention" | "noting" | "note" | "standard"
+    flags: list[FlagOut] = []
+    notes: list[NoteOut] = []
+    needs_manual_review: bool = False
+
+
+class KeyFacts(BaseModel):
+    monthly_rent: float | None = None
+    deposit: float | None = None
+    deposit_months: float | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    term_months: int | None = None
+    lock_in_months: int | None = None
+    tenant_notice_days: int | None = None
+    landlord_notice_days: int | None = None
+    escalation_pct: float | None = None
+    renewal: str | None = None
+    renewal_notice_days: int | None = None
+    late_fee_annual_pct: float | None = None
+    brokerage: float | None = None
+
+
+class GateOut(BaseModel):
+    status: str
+    text: str
+    reasons: list[tuple[str, str]]
+
+
+class Summary(BaseModel):
+    attention: int
+    noting: int
+    standard: int
+    notes: int
+
+
+class Report(BaseModel):
+    created_at: str
+    language: str = "en"
+    gate: GateOut
+    summary: Summary
+    key_facts: KeyFacts
+    clauses: list[ClauseOut]
+    agreement_flags: list[FlagOut] = []
+    problems: list[str] = []
+    analysed_on_translation: bool = False
+    disclaimer: str = DISCLAIMER
+    notifications_note: str = NOTIFICATIONS_NOTE
+    scope_note: str | None = None
+    model: dict = {}
+    seconds: float = 0.0
+
+
+def citation(entry_id: str) -> Citation:
+    if entry_id.startswith("REF-"):
+        r = default_refset().get(entry_id)
+        return Citation(id=entry_id, kind="reference", title=r["pattern"] if r else entry_id)
+    e = default_lawset().get(entry_id)
+    url = e["source_url"][0] if isinstance(e["source_url"], list) else e["source_url"]
+    return Citation(id=entry_id, kind="law", title=f"{e['act']}, {e['section']}", source_url=url,
+                    verify=bool(e.get("review_required")), has_text=(LAW_TEXT_DIR / f"{entry_id}.md").exists())
+
+
+def status_for(flags: list[FlagOut], notes: list[NoteOut]) -> str:
+    if flags:
+        return "attention" if max(f.severity for f in flags) >= 2 else "noting"
+    return "note" if notes else "standard"
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")

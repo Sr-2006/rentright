@@ -1,0 +1,116 @@
+{
+  "split": "test",
+  "synthetic": true,
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 25000,
+    "completion_year": 2019,
+    "use": "residential"
+  },
+  "expected_gate": "does_not_apply",
+  "expected_flags": [
+    {
+      "clause": 3,
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-11-1"
+      ]
+    },
+    {
+      "clause": 5,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "MTA-15-2-6"
+      ]
+    },
+    {
+      "clause": 6,
+      "label": "DEPARTS_FROM_LEGAL_DEFAULT",
+      "entry_ids_any": [
+        "TPA-108m"
+      ],
+      "also_acceptable": {
+        "label": "DEPARTS_FROM_BENCHMARK",
+        "entry_ids_any": [
+          "MTA-15-1-16"
+        ]
+      }
+    },
+    {
+      "clause": 7,
+      "label": "CONFLICTS_WITH_BINDING_LAW",
+      "entry_ids_any": [
+        "CA-74"
+      ]
+    },
+    {
+      "clause": 8,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "TPA-106"
+      ]
+    },
+    {
+      "clause": 9,
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-17"
+      ]
+    },
+    {
+      "clause": 10,
+      "label": "DEPARTS_FROM_LEGAL_DEFAULT",
+      "entry_ids_any": [
+        "TPA-111-114A"
+      ]
+    },
+    {
+      "clause": 11,
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-20"
+      ]
+    },
+    {
+      "clause": 15,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "REF-LIABILITY-WAIVER"
+      ]
+    },
+    {
+      "clause": 16,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "REF-UNILATERAL-CHANGE",
+        "REF-TERMS-OUTSIDE-AGREEMENT"
+      ]
+    },
+    {
+      "clause": 17,
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "REF-DISPUTE-FORUM"
+      ]
+    }
+  ],
+  "categories": {
+    "1": "registration_duration",
+    "2": "rent_and_charges",
+    "3": "security_deposit",
+    "4": "rent_and_charges",
+    "5": "maintenance_repairs",
+    "6": "damage_wear_and_tear",
+    "7": "lock_in_termination",
+    "8": "lock_in_termination",
+    "9": "landlord_entry",
+    "10": "eviction_default",
+    "11": "eviction_default",
+    "12": "other",
+    "13": "rent_and_charges",
+    "14": "lock_in_termination",
+    "15": "other",
+    "16": "other",
+    "17": "other"
+  }
+}

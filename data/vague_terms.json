@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "purpose": "Phrases that leave an amount, a standard or the decision-maker unclear. Matches become wording notes, not legal flags: they make no claim about the law.",
+    "source": "Idea from CLAUDETTE's unclear-language detection (privacy-policy study, 2018); phrases chosen for Indian rental agreements.",
+    "version": "1.0"
+  },
+  "phrases": [
+    {"text": "sole discretion", "why": "Says only one side decides, with no standard."},
+    {"text": "at the discretion of", "why": "Says one side decides, with no standard."},
+    {"text": "as decided by the lessor", "why": "The landlord alone decides."},
+    {"text": "as deemed fit", "why": "No standard for what counts."},
+    {"text": "from time to time", "why": "Allows changes later, with no limit or notice stated."},
+    {"text": "as applicable", "why": "Does not say what applies or how much."},
+    {"text": "any dues", "why": "Does not list which dues or how they are calculated."},
+    {"text": "any damages", "why": "Does not say what counts as damage, or exclude normal wear and tear."},
+    {"text": "any other charges", "why": "Leaves the charges open-ended."},
+    {"text": "good condition", "why": "No reference point, such as move-in photos or a checklist."},
+    {"text": "reasonable", "why": "No figure or standard is given; fine on its own, but worth asking what it means here."},
+    {"text": "etc.", "why": "The list is open-ended."},
+    {"text": "and/or", "why": "Unclear whether one or both apply."}
+  ]
+}

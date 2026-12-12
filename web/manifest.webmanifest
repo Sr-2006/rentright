@@ -1,0 +1,10 @@
+{
+  "name": "RentRight",
+  "short_name": "RentRight",
+  "description": "Check a rental agreement before you sign it.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#EEF2F7",
+  "theme_color": "#1D2A5B",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]
+}

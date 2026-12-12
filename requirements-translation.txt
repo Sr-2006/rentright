@@ -1,0 +1,6 @@
+# Translation into Kannada, Hindi, Telugu, Tamil and Malayalam (IndicTrans2, runs on CPU).
+# One pair of distilled 200M models covers all five languages; about 2 GB on first use.
+torch
+transformers>=4.40
+sentencepiece
+IndicTransToolkit
