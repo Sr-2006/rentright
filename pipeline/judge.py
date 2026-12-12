@@ -80,8 +80,14 @@ def find_evidence(evidence: str, clause_text: str) -> tuple[int, int] | None:
     return (m.start(), m.end()) if m else None
 
 
-def judge_clause(clause: Clause, gate: GateStatus, llm, ls: LawSet | None = None,
-                 rs: ReferenceSet | None = None) -> Flag | None:
+def judge_clause(
+    clause: Clause,
+    gate: GateStatus,
+    llm,
+    ls: LawSet | None = None,
+    rs: ReferenceSet | None = None,
+    drop_reasons_out: dict[str, int] | None = None,
+) -> Flag | None:
     ls, rs = ls or default_lawset(), rs or default_refset()
     law, refs = candidates(clause.category, gate, ls, rs)
     if not (law or refs):
@@ -95,10 +101,23 @@ def judge_clause(clause: Clause, gate: GateStatus, llm, ls: LawSet | None = None
     allowed_ids = {e["id"]: allowed_labels(e) for e in law} | {r["id"]: ["ONE_SIDED_VS_REFERENCE"] for r in refs}
     ids = [i for i in out.entry_ids if i in allowed_ids and out.label in allowed_ids[i]]
     if not ids:
+        if drop_reasons_out is not None:
+            reason = "label_not_supported"
+            for eid in out.entry_ids:
+                if ls.get(eid) is None and rs.get(eid) is None:
+                    reason = "unknown_provision"
+                    break
+                e = ls.get(eid)
+                if e and e.get("authority_type") == "binding_state_if_act_applies" and gate != GateStatus.APPLIES:
+                    reason = "gate_does_not_apply"
+                    break
+            drop_reasons_out[reason] = drop_reasons_out.get(reason, 0) + 1
         log.info("clause %s: dropped flag citing %s with %s", clause.index, out.entry_ids, out.label)
         return None
     span = find_evidence(out.evidence, clause.text)
     if span is None:
+        if drop_reasons_out is not None:
+            drop_reasons_out["quote_not_found"] = drop_reasons_out.get("quote_not_found", 0) + 1
         log.info("clause %s: dropped flag, evidence not found verbatim: %r", clause.index, out.evidence[:80])
         return None
     return Flag(out.label, ids, out.reason.strip(), clause.category, "llm", clause.index,
@@ -111,6 +130,7 @@ def judge_all(
     llm,
     on_clause: Callable[[Clause], None] | None = None,
     degraded_out: list[str] | None = None,
+    drop_reasons_out: dict[str, int] | None = None,
 ) -> tuple[list[Flag], list[int]]:
     flags, review = [], []
     for c in clauses:
@@ -118,7 +138,7 @@ def judge_all(
             continue
         check_stop()
         try:
-            f = judge_clause(c, gate, llm)
+            f = judge_clause(c, gate, llm, drop_reasons_out=drop_reasons_out)
         except LLMUnavailable as e:
             if degraded_out is None:
                 raise

@@ -644,6 +644,7 @@ function renderReport() {
   $("#problems").replaceChildren(...probs.map(p => el("li", { text: p })));
   renderConfirmFacts(r);
   renderPriorities(r);
+  renderReceipt(r);
 
   const k = r.key_facts, dl = $("#facts"), rows = [];
   const add = (label, value) => rows.push(el("dt", { text: label }), el("dd", { text: value }));
@@ -793,6 +794,75 @@ function renderConfirmFacts(r) {
       editorWrap);
     return det;
   }));
+}
+
+function renderReceipt(r) {
+  const det = $("#safety-receipt");
+  const body = $("#receipt-body");
+  if (!det || !body || !r.receipt) return;
+  const rc = r.receipt;
+  det.open = !!state.isDemo;
+  const rcRev = $("#reviewer-controls");
+  if (rcRev) rcRev.hidden = !state.isDemo;
+  const maskParts = Object.entries(rc.masking_counts || {}).map(([k, v]) => `${k}: ${v}`);
+  const reasonParts = Object.entries(rc.blocked_reason_counts || {}).map(([k, v]) => `${k.replaceAll("_", " ")}: ${v}`);
+  body.replaceChildren(
+    el("p", { text: `${rc.model_name} (${rc.runtime_location})` }),
+    el("p", { text: maskParts.length ? `Masked before model: ${maskParts.join(", ")}` : "Masked before model: 0" }),
+    el("p", { text: `Suggestions generated: ${rc.suggestions_generated}` }),
+    el("p", { text: t("receipt_blocked", { n: rc.blocked_count }) + (reasonParts.length ? ` (${reasonParts.join(", ")})` : "") }),
+    el("p", { text: t("receipt_citations", { n: rc.citations_shown }) }),
+    el("p", { text: t("receipt_quotes", { n: rc.quotes_verified }) }),
+    el("p", { class: "muted", text: t("lawset_ver_label", { v: rc.lawset_version }) }),
+    el("h4", { text: t("receipt_not_checked") }),
+    el("ul", {}, ...(rc.not_checked || []).map(x => el("li", { text: x }))),
+  );
+}
+
+async function openEvidence() {
+  show("evidence");
+  const box = $("#evidence-body");
+  if (!box) return;
+  box.textContent = "…";
+  const d = await fetch("api/evidence").then(x => x.json()).catch(() => null);
+  if (!d) { box.textContent = "Could not load evidence."; return; }
+  const parts = [];
+  if (!d.available) {
+    parts.push(el("p", { class: "warn", text: "No evaluation summary file found yet." }));
+    parts.push(el("p", { text: d.how_to || "Run: python eval/run_eval.py --mode fake" }));
+  } else if (d.summary) {
+    const s = d.summary;
+    const pct = v => typeof v === "number" ? `${Math.round(v * 100)}%` : String(v ?? "n/a");
+    parts.push(el("ul", {},
+      el("li", { text: `Seeded-issue recall: ${pct(s.seeded_issue_recall)}` }),
+      el("li", { text: `Clean-control false-positive rate: ${pct(s.clean_control_fp_rate)}` }),
+      el("li", { text: `Hallucinated citations (RentRight): ${s.hallucinated_citations ?? 0}` }),
+      el("li", { text: `Masking recall on PII golden set: ${pct(s.masking_recall)}` }),
+    ));
+    if (s.layer_counts) {
+      parts.push(el("p", { class: "muted", text: "Tests per layer: " + Object.entries(s.layer_counts).map(([k, v]) => `${k}: ${v}`).join(" · ") }));
+    }
+  }
+  if (d.hallucinated_citations_invariant) parts.push(el("p", { text: `Invariant: ${d.hallucinated_citations_invariant}` }));
+  if (d.coverage) parts.push(el("p", { class: "muted", text: `Coverage: ${d.coverage.total} provisions (${d.coverage.review_required} awaiting verification, ${d.coverage.kra_gated} KRA-gated).` }));
+  box.replaceChildren(...parts);
+}
+
+async function toggleReviewerView() {
+  const panel = $("#reviewer-panel");
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  if (panel.hidden) return;
+  const d = await fetch("api/baseline").then(x => x.json()).catch(() => ({ entries: [] }));
+  const entries = d.entries || [];
+  if (!entries.length) {
+    panel.replaceChildren(el("p", { class: "muted", text: t("reviewer_empty") }));
+    return;
+  }
+  panel.replaceChildren(...entries.map(it => el("div", { class: "block" },
+    el("strong", { text: it.prompt || it.id }),
+    el("p", { text: `Plain chatbot output: ${it.baseline_answer}` }),
+  )));
 }
 
 function renderPriorities(r) {
@@ -1162,6 +1232,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
   if ($("#demo-btn")) $("#demo-btn").addEventListener("click", runDemoSample);
+  if ($("#reviewer-toggle")) $("#reviewer-toggle").addEventListener("click", toggleReviewerView);
+  if ($("#evidence-back")) $("#evidence-back").addEventListener("click", () => { history.pushState(null, "", "./"); show("start"); });
+  $$("[data-nav=evidence]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "evidence"); openEvidence(); }));
   if ($("#clear-device")) $("#clear-device").addEventListener("click", clearAllLocal);
   if ($("#retry-same")) $("#retry-same").addEventListener("click", () => submitCore($("#questions")));
   $$("input[name=age]").forEach(r => r.addEventListener("change", () => {
@@ -1250,4 +1323,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   loadMythChips();
   await checkHealth();
   state.healthTimer = setInterval(checkHealth, 15000);
+  if (window.location.pathname.endsWith("/evidence")) {
+    await openEvidence();
+  } else if (new URLSearchParams(window.location.search).get("demo") === "1") {
+    await runDemoSample();
+  }
 });

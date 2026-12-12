@@ -28,7 +28,7 @@ from i18n.languages import CODES as LANG_CODES
 from i18n.languages import LANGUAGES
 from i18n.languages import detect as detect_language
 from i18n.translate import SHARE_HEADING
-from pipeline.lawset import default_lawset, default_refset, lawset_coverage
+from pipeline.lawset import compute_lawset_version, default_lawset, default_refset, lawset_coverage
 from pipeline.llm import LLMError, LLMUnavailable, get_client
 from pipeline.llm.cache import CURRENT_JOB_ID, DiskCache
 from pipeline.llm.factory import strict_local_enabled
@@ -971,6 +971,53 @@ def create_app(llm=None, translator=None) -> Starlette:
         )
         return JSONResponse({"text": text, "synthetic": True, "area": "bengaluru", "year": "2019", "use": "residential"})
 
+    async def evidence_route(request: Request):
+        cov = lawset_coverage()
+        ver = compute_lawset_version()
+        sum_p = ROOT / "eval" / "results" / "summary.json"
+        payload: dict = {
+            "available": sum_p.exists(),
+            "lawset_version": ver,
+            "coverage": cov,
+            "hallucinated_citations_invariant": "0 by construction (every flag must cite a verified law-set ID, pass pipeline/validator.py, and match an exact verbatim quote).",
+            "how_to": "Run: python eval/run_eval.py --mode fake",
+            "baseline": [],
+        }
+        if sum_p.exists():
+            try:
+                payload["summary"] = json.loads(sum_p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                payload["available"] = False
+        b_dir = ROOT / "eval" / "baseline_web"
+        if b_dir.exists():
+            import csv
+            for f in sorted(b_dir.glob("*.csv")):
+                try:
+                    with f.open(encoding="utf-8", newline="") as fh:
+                        for row in csv.DictReader(fh):
+                            ans = (row.get("baseline_answer") or "").strip()
+                            if ans:
+                                payload["baseline"].append({
+                                    "id": row.get("id", ""),
+                                    "prompt": row.get("prompt", ""),
+                                    "baseline_answer": ans,
+                                    "notes": row.get("notes", ""),
+                                })
+                except OSError:
+                    continue
+        return JSONResponse(payload)
+
+    async def baseline_route(request: Request):
+        ev = await evidence_route(request)
+        data = json.loads(ev.body.decode("utf-8"))
+        return JSONResponse({"entries": data.get("baseline", [])})
+
+    async def spa_index(request: Request):
+        idx = WEB / "index.html"
+        if idx.exists():
+            return HTMLResponse(idx.read_text(encoding="utf-8"))
+        return err(404, "Web UI not found.", code="not_found")
+
     async def _http_exception_handler(request: Request, exc: StarletteHTTPException):
         return err(exc.status_code, str(exc.detail or "Request error."), code="http_error")
 
@@ -994,7 +1041,10 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/myths/check", myths_check, methods=["POST"]),
         Route("/api/ask", ask_route, methods=["POST"]),
         Route("/api/demo", demo_sample),
+        Route("/api/evidence", evidence_route),
+        Route("/api/baseline", baseline_route),
         Route("/api/health", health),
+        Route("/evidence", spa_index),
     ]
     if WEB.exists():
         routes.append(Mount("/", StaticFiles(directory=WEB, html=True), name="web"))

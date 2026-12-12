@@ -118,6 +118,12 @@
       </form>
       <div id="myth-answer" class="answer" hidden></div>
     </div>
+
+    <div id="about-block" class="block">
+      <h2 data-t="about_title"></h2>
+      <p data-t="about_body"></p>
+      <a class="btn" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
+    </div>
   </section>
 
   <!-- Progress -->
@@ -262,10 +268,27 @@
       <div id="answer" class="answer" hidden></div>
     </form>
 
+    <details id="safety-receipt" class="block">
+      <summary data-t="receipt_title"></summary>
+      <div id="receipt-body"></div>
+    </details>
+
+    <div id="reviewer-controls" class="block" hidden>
+      <button type="button" id="reviewer-toggle" class="btn" data-t="reviewer_toggle"></button>
+      <div id="reviewer-panel" hidden></div>
+    </div>
+
     <div class="block end">
       <button type="button" class="btn" data-action="restart" data-t="new_check"></button>
       <button type="button" class="btn danger" id="delete" data-t="delete"></button>
     </div>
+  </section>
+
+  <!-- Evidence -->
+  <section id="evidence" class="screen" hidden>
+    <h2 id="evidence-heading" class="screen-heading" tabindex="-1" data-t="evidence_title"></h2>
+    <div id="evidence-body" class="block"></div>
+    <button type="button" id="evidence-back" class="btn" data-t="back_home"></button>
   </section>
 </main>
 
@@ -301,7 +324,10 @@
   </form>
 </dialog>
 
-<footer class="foot" data-t="footer"></footer>
+<footer class="foot">
+  <span data-t="footer"></span>
+  · <a id="open-evidence" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
+</footer>
 <script src="app.js"></script>
 </body>
 </html>

@@ -190,6 +190,26 @@ class PriorityItem(BaseModel):
     kind: str = "flag"  # "flag" | "gap"
 
 
+class SafetyReceipt(BaseModel):
+    model_name: str = ""
+    runtime_location: str = "on this laptop"
+    masking_counts: dict[str, int] = {}
+    suggestions_generated: int = 0
+    blocked_count: int = 0
+    blocked_reason_counts: dict[str, int] = {}
+    citations_shown: int = 0
+    all_citations_resolve: bool = True
+    quotes_verified: int = 0
+    lawset_version: str = ""
+    not_checked: list[str] = [
+        "Other states' law",
+        "Government exemption notifications",
+        "Case law",
+        "Stamp duty values",
+        "Pages not supplied",
+    ]
+
+
 class Summary(BaseModel):
     attention: int
     attention_pending: int = 0
@@ -221,6 +241,7 @@ class Report(BaseModel):
     edited_facts: list[dict] = []
     priorities: list[PriorityItem] = []
     en_clauses: list[dict] = []
+    receipt: SafetyReceipt | None = None
     problems: list[str] = []
     analysed_on_translation: bool = False
     partial: bool = False

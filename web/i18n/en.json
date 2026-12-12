@@ -194,5 +194,17 @@
   "f_start_date": "Start date",
   "f_term_months": "Term (months)",
   "f_tenant_notice": "Your notice (days)",
-  "f_landlord_notice": "Landlord notice (days)"
+  "f_landlord_notice": "Landlord notice (days)",
+  "receipt_title": "Privacy and safety receipt",
+  "receipt_blocked": "{n} unsupported finding(s) blocked",
+  "receipt_citations": "{n} citation(s) shown — 100% resolve to verified entries",
+  "receipt_quotes": "{n} model quote(s) verified word for word",
+  "receipt_not_checked": "What was not checked",
+  "reviewer_toggle": "Reviewer view",
+  "reviewer_empty": "No user-collected baseline chatbot answers in eval/baseline_web yet.",
+  "about_title": "Why this is not just a chatbot",
+  "about_body": "RentRight protects you with four deterministic safeguards: (1) verified provisions only, checked against the law set; (2) quotes must be word for word in your text; (3) the applicability gate stops state-law flags when an act excludes your house; and (4) numbers, dates and costs are computed by code.",
+  "evidence_link": "Evidence & metrics",
+  "evidence_title": "Evidence and safety metrics",
+  "back_home": "Back to check"
 }

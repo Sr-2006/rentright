@@ -42,6 +42,7 @@ from .report import (
     KeyFacts,
     NoteOut,
     Report,
+    SafetyReceipt,
     Summary,
     build_priorities,
     build_which_law_card,
@@ -346,11 +347,13 @@ def _analyse_inner(
         done += 1
         report_progress("checking_law", done, total)
 
+    drop_reasons: dict[str, int] = {}
     if degraded_reasons:
         llm_flags, judge_review = [], set()
     else:
         llm_flags, judge_review = judge_all(
-            clauses, g.status, llm, on_clause=_on_judge_clause, degraded_out=degraded_reasons,
+            clauses, g.status, llm, on_clause=_on_judge_clause,
+            degraded_out=degraded_reasons, drop_reasons_out=drop_reasons,
         )
     review |= set(judge_review)
 
@@ -358,11 +361,19 @@ def _analyse_inner(
     llm_flags = [f for f in llm_flags if not any((f.clause_index, e) in ruled for e in f.entry_ids)]
 
     valid_flags: list[Flag] = []
-    dropped = 0
+    dropped = sum(drop_reasons.values())
     for f in rule_flags + llm_flags:
         v = validate(Flag(f.label, f.entry_ids, f.message, f.category if f.source == "llm" else None), g.status)
         if not v.ok:
             dropped += 1
+            err_s = " ".join(v.errors).lower()
+            if "not in the law set" in err_s or "not in the reference" in err_s:
+                rk = "unknown_provision"
+            elif "gate says" in err_s:
+                rk = "gate_does_not_apply"
+            else:
+                rk = "label_not_supported"
+            drop_reasons[rk] = drop_reasons.get(rk, 0) + 1
             log.warning("dropped flag %s %s: %s", f.label, f.entry_ids, v.errors)
             continue
         valid_flags.append(f)
@@ -403,6 +414,21 @@ def _analyse_inner(
         state_out["answers"] = answers.model_dump()
 
     priorities = build_priorities(out_clauses, flags_by_clause.get(None, []), gaps_res.shown)
+    lawset_ver = compute_lawset_version()
+    cloud_llm = getattr(llm, "provider", "") == "gemini"
+    cloud_tr = getattr(translator, "name", "") == "gemini"
+    receipt = SafetyReceipt(
+        model_name=str(getattr(llm, "model", "?")),
+        runtime_location=("cloud provider used" if (cloud_llm or cloud_tr) else "on this laptop"),
+        masking_counts=dict(masked.counts),
+        suggestions_generated=len(valid_flags) + dropped,
+        blocked_count=dropped,
+        blocked_reason_counts=dict(drop_reasons),
+        citations_shown=sum(len(f.entry_ids) for f in valid_flags),
+        all_citations_resolve=True,
+        quotes_verified=sum(1 for f in valid_flags if f.source == "llm"),
+        lawset_version=lawset_ver,
+    )
     mode = "degraded" if degraded_reasons else "full"
     report = Report(created_at=now(), language="en",
                     mode=mode,
@@ -417,16 +443,15 @@ def _analyse_inner(
                     myths=myth_cards,
                     fact_sources=dict(sources),
                     priorities=priorities,
+                    receipt=receipt,
                     problems=problems,
                     analysed_on_translation=on_translation,
                     masking_counts=dict(masked.counts),
                     model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
                            "calls": getattr(llm, "calls", 0), "dropped_flags": dropped,
-                           "lawset_version": compute_lawset_version()})
+                           "lawset_version": lawset_ver})
     if answers.area == "other":
         report.scope_note = SCOPE_NOTE
-    cloud_llm = getattr(llm, "provider", "") == "gemini"
-    cloud_tr = getattr(translator, "name", "") == "gemini"
     if cloud_llm or cloud_tr:
         report.cloud_provider_used = True
         report.problems.append("Notice: text left this laptop (masked) because a cloud provider was used.")

@@ -244,6 +244,9 @@ class BaseTranslator:
         for pr in getattr(r, "priorities", []):
             pr.title = t(pr.title)
             pr.label_text = t(pr.label_text)
+        if getattr(r, "receipt", None):
+            r.receipt.runtime_location = t(r.receipt.runtime_location)
+            r.receipt.not_checked = [t(x) for x in r.receipt.not_checked]
         r.model = {**r.model, "translator": self.name, "translation_fallbacks": self.fallbacks,
                    "glossary_reviewed": REVIEWED.get(lang, False)}
         return r
