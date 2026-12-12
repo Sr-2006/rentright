@@ -1,0 +1,80 @@
+{
+  "synthetic": true,
+  "kind": "english_seeded",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 18000,
+    "completion_year": 2016,
+    "use": "residential"
+  },
+  "expected_doc_type": "rental_agreement",
+  "expected_gate": "does_not_apply",
+  "expected_flags": [
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-11-1"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-20"
+      ],
+      "source": "llm"
+    }
+  ],
+  "expected_gaps": [
+    "GAP-REFUND-TIMELINE",
+    "GAP-DEDUCTIONS-ITEMISED",
+    "GAP-INVENTORY",
+    "GAP-UTILITIES",
+    "GAP-RENT-INCREASE-CAP",
+    "GAP-ENTRY-NOTICE",
+    "GAP-REPAIR-TIMELINE",
+    "GAP-SALE-OF-PROPERTY",
+    "GAP-REPLACEMENT-TENANT",
+    "GAP-RENT-RECEIPTS",
+    "GAP-SUBLET-GUESTS",
+    "GAP-STAMP-REGISTRATION",
+    "GAP-POLICE-ID-RETURN",
+    "GAP-EXIT-PAINTING-CLEANING",
+    "GAP-NOTICE-ADDRESS",
+    "GAP-DISPUTE-FORUM",
+    "GAP-FURNITURE-PARKING"
+  ],
+  "expected_facts": {
+    "monthly_rent": 18000,
+    "deposit": 108000,
+    "term_months": 12,
+    "start_date": "2026-02-01",
+    "end_date": "2027-01-31",
+    "lock_in_months": 3,
+    "tenant_notice_days": 30,
+    "landlord_notice_days": 30,
+    "escalation_pct": 10,
+    "late_fee_annual_pct": 12,
+    "brokerage": 18000,
+    "holdover_rent_multiple": 3.0,
+    "registered": false,
+    "tenant_repair_items": []
+  },
+  "expected_money": {
+    "cash_before_move_in": 144000.0,
+    "deposit_months": 6.0
+  },
+  "expected_dates": {
+    "lock_in_end": "2026-05-01",
+    "tenant_last_notice": "2027-01-01"
+  },
+  "pii": [
+    "Smt. Kavitha Hegde",
+    "Mr. Karthik Nair",
+    "9000001002",
+    "9000002002",
+    "4102 2202 3300",
+    "tenant2@example.invalid"
+  ],
+  "split": "dev"
+}

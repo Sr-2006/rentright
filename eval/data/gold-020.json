@@ -1,0 +1,33 @@
+{
+  "synthetic": true,
+  "kind": "non_english",
+  "language": "kn",
+  "translation_reviewed": false,
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 26000,
+    "completion_year": 2018,
+    "use": "residential"
+  },
+  "expected_doc_type": "rental_agreement",
+  "expected_gate": "does_not_apply",
+  "expected_flags": [
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-11-1"
+      ],
+      "source": "rule"
+    }
+  ],
+  "expected_gaps": [],
+  "expected_facts": {
+    "monthly_rent": 26000
+  },
+  "expected_money": {},
+  "expected_dates": {},
+  "pii": [
+    "9000004003"
+  ],
+  "split": "dev"
+}

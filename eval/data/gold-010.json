@@ -1,0 +1,90 @@
+{
+  "synthetic": true,
+  "kind": "english_seeded",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 20000,
+    "completion_year": 2015,
+    "use": "residential"
+  },
+  "expected_doc_type": "rental_agreement",
+  "expected_gate": "does_not_apply",
+  "expected_flags": [
+    {
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "TPA-106"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "MTA-15-2-6"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "DEPARTS_FROM_LEGAL_DEFAULT",
+      "entry_ids_any": [
+        "TPA-108m"
+      ],
+      "source": "llm"
+    }
+  ],
+  "expected_gaps": [
+    "GAP-REFUND-TIMELINE",
+    "GAP-DEDUCTIONS-ITEMISED",
+    "GAP-INVENTORY",
+    "GAP-UTILITIES",
+    "GAP-RENT-INCREASE-CAP",
+    "GAP-ENTRY-NOTICE",
+    "GAP-REPAIR-TIMELINE",
+    "GAP-SALE-OF-PROPERTY",
+    "GAP-REPLACEMENT-TENANT",
+    "GAP-RENT-RECEIPTS",
+    "GAP-SUBLET-GUESTS",
+    "GAP-STAMP-REGISTRATION",
+    "GAP-POLICE-ID-RETURN",
+    "GAP-EXIT-PAINTING-CLEANING",
+    "GAP-NOTICE-ADDRESS",
+    "GAP-DISPUTE-FORUM",
+    "GAP-FURNITURE-PARKING"
+  ],
+  "expected_facts": {
+    "monthly_rent": 20000,
+    "deposit": 40000,
+    "term_months": 11,
+    "start_date": "2026-04-01",
+    "end_date": "2027-02-28",
+    "lock_in_months": 3,
+    "tenant_notice_days": 60,
+    "landlord_notice_days": 30,
+    "escalation_pct": 10,
+    "late_fee_annual_pct": 24,
+    "brokerage": 20000,
+    "holdover_rent_multiple": 2.0,
+    "registered": null,
+    "tenant_repair_items": [
+      "structural",
+      "wiring"
+    ]
+  },
+  "expected_money": {
+    "cash_before_move_in": 80000.0,
+    "deposit_months": 2.0
+  },
+  "expected_dates": {
+    "lock_in_end": "2026-07-01",
+    "tenant_last_notice": "2026-12-30"
+  },
+  "pii": [
+    "Smt. Kavitha Hegde",
+    "Mr. Karthik Nair",
+    "9000001010",
+    "9000002010",
+    "4110 2210 3311",
+    "tenant10@example.invalid"
+  ],
+  "split": "test"
+}

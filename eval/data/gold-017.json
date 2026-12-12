@@ -1,0 +1,43 @@
+{
+  "synthetic": true,
+  "kind": "clean_control",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 30000,
+    "completion_year": 2020,
+    "use": "residential"
+  },
+  "expected_doc_type": "rental_agreement",
+  "expected_gate": "does_not_apply",
+  "expected_flags": [],
+  "expected_gaps": [],
+  "expected_facts": {
+    "monthly_rent": 30000,
+    "deposit": 60000,
+    "term_months": 11,
+    "start_date": "2026-05-01",
+    "end_date": "2027-03-31",
+    "lock_in_months": 0,
+    "tenant_notice_days": 30,
+    "landlord_notice_days": 30,
+    "escalation_pct": 5,
+    "late_fee_annual_pct": null,
+    "brokerage": null,
+    "holdover_rent_multiple": null,
+    "registered": null,
+    "tenant_repair_items": []
+  },
+  "expected_money": {
+    "cash_before_move_in": 90000.0,
+    "deposit_months": 2.0
+  },
+  "expected_dates": {
+    "lock_in_end": null,
+    "tenant_last_notice": "2027-03-01"
+  },
+  "pii": [
+    "9000003005",
+    "4125 2225 3320"
+  ],
+  "split": "test"
+}

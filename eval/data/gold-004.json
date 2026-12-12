@@ -1,0 +1,95 @@
+{
+  "synthetic": true,
+  "kind": "english_seeded",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 2500,
+    "completion_year": 2004,
+    "use": "residential"
+  },
+  "expected_doc_type": "rental_agreement",
+  "expected_gate": "uncertain",
+  "expected_flags": [
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-11-1"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "CONFLICTS_WITH_BINDING_LAW",
+      "entry_ids_any": [
+        "TPA-107",
+        "RA-17-49"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "TPA-106"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "REF-UNILATERAL-CHANGE"
+      ],
+      "source": "llm"
+    }
+  ],
+  "expected_gaps": [
+    "GAP-REFUND-TIMELINE",
+    "GAP-DEDUCTIONS-ITEMISED",
+    "GAP-INVENTORY",
+    "GAP-UTILITIES",
+    "GAP-RENT-INCREASE-CAP",
+    "GAP-ENTRY-NOTICE",
+    "GAP-REPAIR-TIMELINE",
+    "GAP-SALE-OF-PROPERTY",
+    "GAP-REPLACEMENT-TENANT",
+    "GAP-RENT-RECEIPTS",
+    "GAP-SUBLET-GUESTS",
+    "GAP-STAMP-REGISTRATION",
+    "GAP-POLICE-ID-RETURN",
+    "GAP-EXIT-PAINTING-CLEANING",
+    "GAP-NOTICE-ADDRESS",
+    "GAP-DISPUTE-FORUM",
+    "GAP-FURNITURE-PARKING"
+  ],
+  "expected_facts": {
+    "monthly_rent": 2500,
+    "deposit": 15000,
+    "term_months": 24,
+    "start_date": "2026-04-01",
+    "end_date": "2028-03-31",
+    "lock_in_months": 6,
+    "tenant_notice_days": 60,
+    "landlord_notice_days": 30,
+    "escalation_pct": 5,
+    "late_fee_annual_pct": 36,
+    "brokerage": 2500,
+    "holdover_rent_multiple": 2.0,
+    "registered": false,
+    "tenant_repair_items": []
+  },
+  "expected_money": {
+    "cash_before_move_in": 20000.0,
+    "deposit_months": 6.0
+  },
+  "expected_dates": {
+    "lock_in_end": "2026-10-01",
+    "tenant_last_notice": "2028-01-31"
+  },
+  "pii": [
+    "Smt. Deepa Kulkarni",
+    "Mr. Rohan Deshmukh",
+    "9000001004",
+    "9000002004",
+    "4104 2204 3300",
+    "tenant4@example.invalid"
+  ],
+  "split": "test"
+}

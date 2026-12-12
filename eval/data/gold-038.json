@@ -1,0 +1,31 @@
+{
+  "synthetic": true,
+  "kind": "ocr_variant",
+  "ocr_variant": "drop_shadow",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 25000,
+    "completion_year": 2019,
+    "use": "residential"
+  },
+  "expected_doc_type": "rental_agreement",
+  "expected_gate": "does_not_apply",
+  "expected_flags": [
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-11-1"
+      ],
+      "source": "rule"
+    }
+  ],
+  "expected_gaps": [],
+  "expected_facts": {
+    "monthly_rent": 25000,
+    "deposit": 250000
+  },
+  "expected_money": {},
+  "expected_dates": {},
+  "pii": [],
+  "split": "test"
+}

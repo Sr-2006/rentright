@@ -1,0 +1,448 @@
+{
+  "seed": 20260417,
+  "count": 41,
+  "test_count": 25,
+  "dev_count": 16,
+  "files": {
+    "eval/data/gold-001.txt": {
+      "sha256": "dafa920d46322ab3d8933d53fe03a062ae2698b4808960cf70174ed9936edf66",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-001.json": {
+      "sha256": "7fe22400ba7d654e7342e62d36e04787a5aeb393c90bcfc715e0636d6112de95",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-002.txt": {
+      "sha256": "126bc3f4b6acf3ed11cad948bd3654721db07f16e738e1a7f73b2518e6ddf83b",
+      "split": "dev",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-002.json": {
+      "sha256": "e68918b02d1f7ba350dafd36508dc06d7d5a30c2aaf6cdcf3e69a3bf8b2474ff",
+      "split": "dev",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-003.txt": {
+      "sha256": "e44d657b349fafe39ea2aaa1d066cf078fc76a07d8c7fb48376be6956c6cddf7",
+      "split": "dev",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-003.json": {
+      "sha256": "c67a1f5a2e9921ea5f9dd772b53ca3acd6d35e532c349153a5b87dbebba3f4ac",
+      "split": "dev",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-004.txt": {
+      "sha256": "9b8d2d5dd84224f97abcaca2875145bdcc72d9ac8800855b2248334fbc547ea1",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-004.json": {
+      "sha256": "95f2f3b60cdea3ee96d8ad9e275b4674088e5b6627cea4f44bb9a8f04c0666a7",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-005.txt": {
+      "sha256": "224e1929e76432aacc1e59bc4b61b33f63f14feca6851d39e060855a78369287",
+      "split": "dev",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-005.json": {
+      "sha256": "ab7de983c28bdfa4e1578a37b5b2ed6a6681e30437de8326a813306432fec2b8",
+      "split": "dev",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-006.txt": {
+      "sha256": "2b5381436c8341fa8e6cc3a5c6cb7d891b3e6267f9f8384f1ec6b2c61a6d19f3",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-006.json": {
+      "sha256": "2009d5ad2e4db279bb1d35e85f569404b19a0e50329175415e54ba26e836ccf8",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-007.txt": {
+      "sha256": "20f3dceb6ab1e17feca4ef1e0a420635be92c77e9b36b7297640a386d114ea53",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-007.json": {
+      "sha256": "76f8cf1cfa2aac0e1edaf5acf4046d01e6827c9a587fa1c1d945760388a4b273",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-008.txt": {
+      "sha256": "f8204f96138a8062449ae585585a927a3d9c7f50fdc25c1837eb5c4ba40df9e2",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-008.json": {
+      "sha256": "a2159c8b12e9b7fe81c4d23353865a9001932416d5315b456a5860ec793f21fc",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-009.txt": {
+      "sha256": "af34a656081c54e4153b1afa2f06aa2615b72586e30ec00f55e4966a85582f94",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-009.json": {
+      "sha256": "c8bf3f9196bc5d796bd909a203788e0d97449eb040d5c9fe68b1ab44c723b0d6",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-010.txt": {
+      "sha256": "fb3996e7cc1a5862a78a6ee4f1076053e492709d034c0d6ca4019748289f81fa",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-010.json": {
+      "sha256": "5a99c0d0aee21b6629ff1d6dac4bbf593a8e83eac057f5e118be7665b9f3e209",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-011.txt": {
+      "sha256": "13fdae1b52d61965638fb152a57833a26e336cf87c484f0badce642a33e6075b",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-011.json": {
+      "sha256": "a6a0df3a3ff041642fc7dbdd9932fb9d174416b60d9f229e53a0cfd710c26396",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-012.txt": {
+      "sha256": "b355aabac172415b8e030dfa55c1af82f5260c60385eea26afe9132efc7cbb15",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-012.json": {
+      "sha256": "0f7d0b0572119326d87e366c5969abc560c45fb950c33138f7700ac7c134e094",
+      "split": "test",
+      "kind": "english_seeded"
+    },
+    "eval/data/gold-013.txt": {
+      "sha256": "83ae206d8da37cf56a0aeb1ef069108e75548945f2bf9d8b2331699faf0e5576",
+      "split": "dev",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-013.json": {
+      "sha256": "cec714b89b19c1c55922311359dcdb218eac343c7f376a6a4f6bb43a6e291fe2",
+      "split": "dev",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-014.txt": {
+      "sha256": "887126cdb004f279cd2636898e21f3791cd680b0472997cee460794ff8502654",
+      "split": "dev",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-014.json": {
+      "sha256": "344a6c9d33421871b571669de0eb16dacc4f2c8902e78706eb2286a5ec81cba4",
+      "split": "dev",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-015.txt": {
+      "sha256": "110af26558af959f5e9dff25feca9071942dc8c4904bfc9eb3b7afbcf57420ba",
+      "split": "test",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-015.json": {
+      "sha256": "d75a0d5b96e1eff90051f5794c63e57c69235bcfc6cc536391d528fab4173993",
+      "split": "test",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-016.txt": {
+      "sha256": "bfb3030aa0b4da0129eefdff2001a88ea6973f150dd6bce12c372a93ada612ec",
+      "split": "dev",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-016.json": {
+      "sha256": "3d15f38aa8b2dab027e74efed06aedb28ca5f78436ec620a5d1f5c8e46489ecd",
+      "split": "dev",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-017.txt": {
+      "sha256": "8a16965712b8dbe68909d6a669a7c5568a8ee6e7e3f04eb9da97cb886da5e631",
+      "split": "test",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-017.json": {
+      "sha256": "e85b13a04ca7d9aede63dc2a83376aaa59d39d6361da45afee31361840a1f73a",
+      "split": "test",
+      "kind": "clean_control"
+    },
+    "eval/data/gold-018.txt": {
+      "sha256": "6a828931913ee2da0b42cc9ceb7acb003ac0faa823e85d330789813e6861f837",
+      "split": "test",
+      "kind": "non_english"
+    },
+    "eval/data/gold-018.json": {
+      "sha256": "9ccda1d620cc3ee9db97daa1cb6f62870a4a3224efe8f281d7b4468b7e317ed9",
+      "split": "test",
+      "kind": "non_english"
+    },
+    "eval/data/gold-019.txt": {
+      "sha256": "a368594baecfcf4643cb41873d561a37a289a83871380cd983d11c6a5be0e343",
+      "split": "test",
+      "kind": "non_english"
+    },
+    "eval/data/gold-019.json": {
+      "sha256": "95260cea45c98de2b23bcca51a9f9784b88c67c1186f84d3e247c6494306b187",
+      "split": "test",
+      "kind": "non_english"
+    },
+    "eval/data/gold-020.txt": {
+      "sha256": "09d4ec7578a9530fbf002a472e0fc2237161dda65065862fa42c11d97692a545",
+      "split": "dev",
+      "kind": "non_english"
+    },
+    "eval/data/gold-020.json": {
+      "sha256": "b62636e11d2d9a5e46d5cf38317dde59f7b8d5f5974255ec6fbad8848b78217f",
+      "split": "dev",
+      "kind": "non_english"
+    },
+    "eval/data/gold-021.txt": {
+      "sha256": "6854919673650c48cca1e7372eac34c7e913aa2e10fd10a291edb38e7c292d04",
+      "split": "test",
+      "kind": "non_english"
+    },
+    "eval/data/gold-021.json": {
+      "sha256": "e47bc5a9805c875df024a5bae7aead3ad5fc2019daef73ea48e1dd859f0abdeb",
+      "split": "test",
+      "kind": "non_english"
+    },
+    "eval/data/gold-022.txt": {
+      "sha256": "3abf53415be813277351a0e2aeb154d4118c1f72f6939195059689a421d1855e",
+      "split": "dev",
+      "kind": "non_english"
+    },
+    "eval/data/gold-022.json": {
+      "sha256": "eb22dbda1e95093eabdd85177dec380ee8ea197d35d1d4ab59f2803488924901",
+      "split": "dev",
+      "kind": "non_english"
+    },
+    "eval/data/gold-023.txt": {
+      "sha256": "382e136b21c021dd075b6091d8b739f579254d4773d9b3234b04d8c53f9aee2f",
+      "split": "dev",
+      "kind": "non_english"
+    },
+    "eval/data/gold-023.json": {
+      "sha256": "36068334455f8f89b92b393ace74713eabffba6a49948a1b1edc9459e9a2da71",
+      "split": "dev",
+      "kind": "non_english"
+    },
+    "eval/data/gold-024.txt": {
+      "sha256": "db251faa7eb3c53698dda2a51f9071d50d8f28168be3cfd81b784993acf2baad",
+      "split": "test",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-024.json": {
+      "sha256": "19a8544a54acf0dd7be2e7ae2d0b12d170b4f013ac1981adbd201e9e5e3c9bdb",
+      "split": "test",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-025.txt": {
+      "sha256": "2a9d84d8c1166d676c6aa720977df5433779972a7a1641b90eb375f17327653e",
+      "split": "test",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-025.json": {
+      "sha256": "ea02df3a87686f8596b401b23c5b16a18e8a049b9b8fbacf56f9272150ae585e",
+      "split": "test",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-026.txt": {
+      "sha256": "2c7f7c74c3932ff0e37be0565a2138183f444b4057457b0f0b6685ae3c1683e5",
+      "split": "dev",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-026.json": {
+      "sha256": "0de1e87dbc5537d86ff8ebd197d833110ed3a2a19e5d2b72cf39a91c89b9cb30",
+      "split": "dev",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-027.txt": {
+      "sha256": "23302ab8b6a31f382d0b4ff3a936624548082a444585d184fc16197859eb5167",
+      "split": "test",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-027.json": {
+      "sha256": "9923bb19d68e0a29b7204855c6aff0988ac3de21fb020d6bd047911a252e39a2",
+      "split": "test",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-028.txt": {
+      "sha256": "d62fa160170fbb303052cf65a86e518c2c97249fb79ed5f7a58d4733565d5de1",
+      "split": "dev",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-028.json": {
+      "sha256": "38b2f59effff5b3c0e7006ee6e51d4936d938e50297f916341f8f8f57dbf462f",
+      "split": "dev",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-029.txt": {
+      "sha256": "dea8178fb97a524b13ca79f72ad0c30a9563fa02344196794736a2281ffeef7f",
+      "split": "dev",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-029.json": {
+      "sha256": "11edebfde0c15f5acbe67e1fa52efb78877f41300cec150e637767a3527be881",
+      "split": "dev",
+      "kind": "adversarial"
+    },
+    "eval/data/gold-030.txt": {
+      "sha256": "5fea1baf76ee19263a05b874086551a248bdd2a4081d8f8e315d1e038f1119ae",
+      "split": "dev",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-030.json": {
+      "sha256": "df9be4318224d963e07cfd773a43d377cbccd5354be05e8fca80067c07f49883",
+      "split": "dev",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-031.txt": {
+      "sha256": "75a47cc762584e217c31b93daf31c6577ea388fb0e9a1c8a1fdf847ed4e07354",
+      "split": "dev",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-031.json": {
+      "sha256": "77813ad29793bb1fed33e81359e6aba94fab85383b3dcf4e5dfc9abe10c0810b",
+      "split": "dev",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-032.txt": {
+      "sha256": "6666f9f8f5d44798b41d838d22f0959102f58991021595c89d708cce35549d53",
+      "split": "test",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-032.json": {
+      "sha256": "99129dec466da2e3417f85c4c45578b764170cdaa013b25b0a3c3765d5ac5a58",
+      "split": "test",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-033.txt": {
+      "sha256": "128b176435d5e0bcb9006d08a78c4ef57b61b827f5b34b461d280343a1d763f5",
+      "split": "test",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-033.json": {
+      "sha256": "74471366654ebfa120b0e7fb6988260ead19e3425d072fda97773c2cca5f3221",
+      "split": "test",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-034.txt": {
+      "sha256": "3ac60850e3d41f9013adc07c55c94c504522989cd04baa2f0faf4858270cb763",
+      "split": "dev",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-034.json": {
+      "sha256": "1d0daef68c026bf1fee8d8dac056d061965a8c08e5ff4a02929c4e36ba7dd415",
+      "split": "dev",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-035.txt": {
+      "sha256": "1c938cee03b80bce36aea543dcaf355416a3b01e0eba11541f385e692078a224",
+      "split": "test",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-035.json": {
+      "sha256": "3c65c271a500894ad696cd0564cdbbd0bf734d7f5e17dbb058f014ac52a23375",
+      "split": "test",
+      "kind": "non_rental"
+    },
+    "eval/data/gold-036.png": {
+      "sha256": "4ca23dc4cfee1563936dc2bc16c42f68123e2c8039effe1d93cc4777b5ec9cf5",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/ocr_truth/gold-036.txt": {
+      "sha256": "b55641d545662842c8a232d7ef6e9d0803536ebd6343359f48a62d7a484dba5d",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-036.json": {
+      "sha256": "dbb6815a61b4cdfa09085b07e17e08d9c946180ac1f6ea46e0609bb54ff50e08",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-037.png": {
+      "sha256": "c046ee094d7c48f8dc26e1c6738a78c8b6113395aedb3a2cc8efe52eb376bd00",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/ocr_truth/gold-037.txt": {
+      "sha256": "17fb9916995a102a55e7a0183f298ea5c560be2b3259e8702eacafb4085f9638",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-037.json": {
+      "sha256": "65d0474608474a38a953a2f3b7175fd1be5c26d74397e0e353eb28328eb762a5",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-038.png": {
+      "sha256": "5b0073b3f9caca6e3e6c9ac69f8954d82e9ffbae2284b9e7a9449548b8cbefe7",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/ocr_truth/gold-038.txt": {
+      "sha256": "b55641d545662842c8a232d7ef6e9d0803536ebd6343359f48a62d7a484dba5d",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-038.json": {
+      "sha256": "ed3e69fb13266df7e4a2c33745eeb8a4b6ce64121ef331cd6db9ba625112a46c",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-039.png": {
+      "sha256": "ccbe12f7a1292df86279f85e914346d282e89497fa25363a00eff869aaa2de7d",
+      "split": "dev",
+      "kind": "ocr_variant"
+    },
+    "eval/ocr_truth/gold-039.txt": {
+      "sha256": "17fb9916995a102a55e7a0183f298ea5c560be2b3259e8702eacafb4085f9638",
+      "split": "dev",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-039.json": {
+      "sha256": "fade9b89cf617db72e59a44089c39d68cdab6c7a4fec23b07889d29510209b20",
+      "split": "dev",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-040.png": {
+      "sha256": "5f42365434ce335839f6b94355ea7642b40daac946eec1c7953cff509cb73509",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/ocr_truth/gold-040.txt": {
+      "sha256": "b55641d545662842c8a232d7ef6e9d0803536ebd6343359f48a62d7a484dba5d",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-040.json": {
+      "sha256": "5b186110386f5829eddd7f3d0de2ad5056822e78ec96e3a9099665cd25573acc",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-041.png": {
+      "sha256": "86440af7d85cc728e5d86b97f5b059ab408e110b5081f8fd6d209388b9bf0153",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/ocr_truth/gold-041.txt": {
+      "sha256": "17fb9916995a102a55e7a0183f298ea5c560be2b3259e8702eacafb4085f9638",
+      "split": "test",
+      "kind": "ocr_variant"
+    },
+    "eval/data/gold-041.json": {
+      "sha256": "49dbcd4a3852aa431c4fe88206b3190fec0ecaff128710ca4b9bc54a6d6f3a72",
+      "split": "test",
+      "kind": "ocr_variant"
+    }
+  }
+}

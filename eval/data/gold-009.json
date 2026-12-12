@@ -1,0 +1,101 @@
+{
+  "synthetic": true,
+  "kind": "english_seeded",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 28000,
+    "completion_year": 2022,
+    "use": "residential"
+  },
+  "expected_doc_type": "rental_agreement",
+  "expected_gate": "does_not_apply",
+  "expected_flags": [
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-11-1"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "TPA-106"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "TPA-116-MTA-23"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "CONFLICTS_WITH_BINDING_LAW",
+      "entry_ids_any": [
+        "CA-74"
+      ],
+      "source": "llm"
+    },
+    {
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "REF-UNILATERAL-CHANGE"
+      ],
+      "source": "llm"
+    }
+  ],
+  "expected_gaps": [
+    "GAP-REFUND-TIMELINE",
+    "GAP-DEDUCTIONS-ITEMISED",
+    "GAP-INVENTORY",
+    "GAP-UTILITIES",
+    "GAP-RENT-INCREASE-CAP",
+    "GAP-ENTRY-NOTICE",
+    "GAP-REPAIR-TIMELINE",
+    "GAP-SALE-OF-PROPERTY",
+    "GAP-REPLACEMENT-TENANT",
+    "GAP-RENT-RECEIPTS",
+    "GAP-SUBLET-GUESTS",
+    "GAP-STAMP-REGISTRATION",
+    "GAP-POLICE-ID-RETURN",
+    "GAP-EXIT-PAINTING-CLEANING",
+    "GAP-NOTICE-ADDRESS",
+    "GAP-DISPUTE-FORUM",
+    "GAP-FURNITURE-PARKING"
+  ],
+  "expected_facts": {
+    "monthly_rent": 28000,
+    "deposit": 168000,
+    "term_months": 12,
+    "start_date": "2026-03-01",
+    "end_date": "2027-02-28",
+    "lock_in_months": 6,
+    "tenant_notice_days": 60,
+    "landlord_notice_days": 30,
+    "escalation_pct": 15,
+    "late_fee_annual_pct": 36,
+    "brokerage": 28000,
+    "holdover_rent_multiple": 5.0,
+    "registered": false,
+    "tenant_repair_items": []
+  },
+  "expected_money": {
+    "cash_before_move_in": 224000.0,
+    "deposit_months": 6.0
+  },
+  "expected_dates": {
+    "lock_in_end": "2026-09-01",
+    "tenant_last_notice": "2026-12-30"
+  },
+  "pii": [
+    "Sri Raghavendra Rao",
+    "Ms. Ananya Sharma",
+    "9000001009",
+    "9000002009",
+    "4109 2209 3300",
+    "tenant9@example.invalid"
+  ],
+  "split": "test"
+}

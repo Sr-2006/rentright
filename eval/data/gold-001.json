@@ -1,0 +1,94 @@
+{
+  "synthetic": true,
+  "kind": "english_seeded",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 25000,
+    "completion_year": 2019,
+    "use": "residential"
+  },
+  "expected_doc_type": "rental_agreement",
+  "expected_gate": "does_not_apply",
+  "expected_flags": [
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-11-1"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "TPA-106"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "CONFLICTS_WITH_BINDING_LAW",
+      "entry_ids_any": [
+        "CA-74"
+      ],
+      "source": "llm"
+    },
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-17"
+      ],
+      "source": "llm"
+    }
+  ],
+  "expected_gaps": [
+    "GAP-REFUND-TIMELINE",
+    "GAP-DEDUCTIONS-ITEMISED",
+    "GAP-INVENTORY",
+    "GAP-UTILITIES",
+    "GAP-RENT-INCREASE-CAP",
+    "GAP-ENTRY-NOTICE",
+    "GAP-REPAIR-TIMELINE",
+    "GAP-SALE-OF-PROPERTY",
+    "GAP-REPLACEMENT-TENANT",
+    "GAP-RENT-RECEIPTS",
+    "GAP-SUBLET-GUESTS",
+    "GAP-STAMP-REGISTRATION",
+    "GAP-POLICE-ID-RETURN",
+    "GAP-EXIT-PAINTING-CLEANING",
+    "GAP-NOTICE-ADDRESS",
+    "GAP-DISPUTE-FORUM",
+    "GAP-FURNITURE-PARKING"
+  ],
+  "expected_facts": {
+    "monthly_rent": 25000,
+    "deposit": 250000,
+    "term_months": 11,
+    "start_date": "2026-01-01",
+    "end_date": "2026-11-30",
+    "lock_in_months": 6,
+    "tenant_notice_days": 60,
+    "landlord_notice_days": 30,
+    "escalation_pct": 5,
+    "late_fee_annual_pct": 24,
+    "brokerage": null,
+    "holdover_rent_multiple": 2.0,
+    "registered": null,
+    "tenant_repair_items": []
+  },
+  "expected_money": {
+    "cash_before_move_in": 275000.0,
+    "deposit_months": 10.0
+  },
+  "expected_dates": {
+    "lock_in_end": "2026-07-01",
+    "tenant_last_notice": "2026-10-01"
+  },
+  "pii": [
+    "Sri Raghavendra Rao",
+    "Ms. Ananya Sharma",
+    "9000001001",
+    "9000002001",
+    "4101 2201 3300",
+    "tenant1@example.invalid"
+  ],
+  "split": "test"
+}

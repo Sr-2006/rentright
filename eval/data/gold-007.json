@@ -1,0 +1,94 @@
+{
+  "synthetic": true,
+  "kind": "english_seeded",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": 35000,
+    "completion_year": 2021,
+    "use": "residential"
+  },
+  "expected_doc_type": "rental_agreement",
+  "expected_gate": "does_not_apply",
+  "expected_flags": [
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-11-1"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "ONE_SIDED_VS_REFERENCE",
+      "entry_ids_any": [
+        "TPA-106"
+      ],
+      "source": "rule"
+    },
+    {
+      "label": "CONFLICTS_WITH_BINDING_LAW",
+      "entry_ids_any": [
+        "CA-74"
+      ],
+      "source": "llm"
+    },
+    {
+      "label": "DEPARTS_FROM_BENCHMARK",
+      "entry_ids_any": [
+        "MTA-17"
+      ],
+      "source": "llm"
+    }
+  ],
+  "expected_gaps": [
+    "GAP-REFUND-TIMELINE",
+    "GAP-DEDUCTIONS-ITEMISED",
+    "GAP-INVENTORY",
+    "GAP-UTILITIES",
+    "GAP-RENT-INCREASE-CAP",
+    "GAP-ENTRY-NOTICE",
+    "GAP-REPAIR-TIMELINE",
+    "GAP-SALE-OF-PROPERTY",
+    "GAP-REPLACEMENT-TENANT",
+    "GAP-RENT-RECEIPTS",
+    "GAP-SUBLET-GUESTS",
+    "GAP-STAMP-REGISTRATION",
+    "GAP-POLICE-ID-RETURN",
+    "GAP-EXIT-PAINTING-CLEANING",
+    "GAP-NOTICE-ADDRESS",
+    "GAP-DISPUTE-FORUM",
+    "GAP-FURNITURE-PARKING"
+  ],
+  "expected_facts": {
+    "monthly_rent": 35000,
+    "deposit": 210000,
+    "term_months": 24,
+    "start_date": "2026-01-01",
+    "end_date": "2027-12-31",
+    "lock_in_months": 12,
+    "tenant_notice_days": 90,
+    "landlord_notice_days": 30,
+    "escalation_pct": 10,
+    "late_fee_annual_pct": 24,
+    "brokerage": 35000,
+    "holdover_rent_multiple": 3.0,
+    "registered": true,
+    "tenant_repair_items": []
+  },
+  "expected_money": {
+    "cash_before_move_in": 280000.0,
+    "deposit_months": 6.0
+  },
+  "expected_dates": {
+    "lock_in_end": "2027-01-01",
+    "tenant_last_notice": "2027-10-02"
+  },
+  "pii": [
+    "Sri Venkatesh Prasad",
+    "Ms. Priya Menon",
+    "9000001007",
+    "9000002007",
+    "4107 2207 3300",
+    "tenant7@example.invalid"
+  ],
+  "split": "test"
+}

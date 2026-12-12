@@ -1,0 +1,20 @@
+{
+  "synthetic": true,
+  "kind": "non_rental",
+  "doc_subtype": "electricity_bill",
+  "gate_input": {
+    "area": "bengaluru",
+    "monthly_rent": null,
+    "completion_year": null,
+    "use": "residential"
+  },
+  "expected_doc_type": "not_rental",
+  "expected_gate": null,
+  "expected_flags": [],
+  "expected_gaps": [],
+  "expected_facts": {},
+  "expected_money": {},
+  "expected_dates": {},
+  "pii": [],
+  "split": "dev"
+}
