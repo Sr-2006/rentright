@@ -1,0 +1,264 @@
+{
+  "_meta": {
+    "purpose": "Common residential rental omissions and under-specified terms (not legal violations).",
+    "version": "1.0",
+    "review_note": "Every item is assistant-drafted and awaits lawyer review."
+  },
+  "gaps": [
+    {
+      "id": "GAP-REFUND-TIMELINE",
+      "topic": "deposit_refund_time",
+      "title": "Deposit refund timeline",
+      "detect": {
+        "present_any": ["refund\\w*", "return\\w*\\s+(?:the\\s+|of\\s+(?:the\\s+)?)?(?:security\\s+)?deposit", "repay\\w*\\s+(?:the\\s+)?deposit"],
+        "complete_if_any": ["within\\s+\\d+\\s+(?:working\\s+|business\\s+|calendar\\s+)?(?:days?|weeks?|hours?)", "within\\s+(?:one|two|three|four|seven|ten|fifteen|thirty)\\s+(?:days?|weeks?)", "on\\s+the\\s+(?:same\\s+)?day\\s+of\\s+(?:vacat|hand)"],
+        "none_of": []
+      },
+      "why_it_matters": "Without a clear number of days, it is harder to follow up if deposit repayment is delayed after handover.",
+      "ask": "Can the agreement say within how many days of handing back the keys the deposit will be refunded?",
+      "see_also": ["MTA-11-2"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-DEDUCTIONS-ITEMISED",
+      "topic": "deductions_itemised",
+      "title": "Itemised deposit deductions",
+      "detect": {
+        "present_any": ["deduct\\w*", "withhold\\w*.*deposit", "adjust\\w*.*deposit"],
+        "complete_if_any": ["itemis\\w*", "itemiz\\w*", "(?:actual|supported)\\s+(?:bills?|receipts?|invoices?)", "mutually\\s+agreed"],
+        "none_of": []
+      },
+      "why_it_matters": "Without written bills or an itemised list, deductions taken from your deposit are hard to check.",
+      "ask": "Can deductions from the deposit require written, itemised bills or receipts?",
+      "see_also": ["MTA-11-2", "CA-74"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-INVENTORY",
+      "topic": "move_in_inventory",
+      "title": "Move-in condition record and inventory",
+      "detect": {
+        "present_any": ["inventory", "condition\\s+record", "checklist", "handover\\s+note"],
+        "complete_if_any": ["condition\\s+record", "inventory\\s+checklist", "signed.*inventory", "photograph\\w*.*(?:handover|move-?in|inventory)"],
+        "none_of": []
+      },
+      "why_it_matters": "A signed move-in condition list protects both sides when checking for damage at move-out.",
+      "ask": "Can we sign and attach a short move-in checklist and photos of the flat and fittings?",
+      "see_also": ["KRA-47-48-wear", "TPA-108m"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-UTILITIES",
+      "topic": "utilities_association",
+      "title": "Electricity, water, gas, internet and association charges",
+      "detect": {
+        "present_any": ["electric\\w*", "bescom", "water\\s+charg\\w*", "bwssb", "association\\s+charg\\w*", "society\\s+maint", "maintenance\\s+charg\\w*", "utilit\\w*"],
+        "complete_if_any": ["(?:electric\\w*|utilit\\w*).*(?:water|gas|internet).*(?:association|society)", "(?:association|society)\\s+maintenance\\s+charg\\w*.*(?:lessor|landlord|lessee|tenant)"],
+        "none_of": []
+      },
+      "why_it_matters": "Unclear utility or apartment association billing often leads to surprise monthly charges or disputes at exit.",
+      "ask": "Could the agreement list separately who pays electricity, water, gas, internet and society maintenance fees?",
+      "see_also": ["KRA-8", "MTA-9"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-RENT-INCREASE-CAP",
+      "topic": "rent_increase_cap",
+      "title": "Limit on rent increase at renewal",
+      "detect": {
+        "present_any": ["escalat\\w*", "enhanc\\w*", "rent\\s+(?:increase|revision|hike)", "annual\\s+increase"],
+        "complete_if_any": ["capped\\s+at", "maximum\\s+of\\s+\\d+", "upper\\s+limit", "ceiling\\s+of", "not\\s+exceed\\s+\\d+", "at\\s+most\\s+\\d+"],
+        "none_of": []
+      },
+      "why_it_matters": "Without an upper limit on renewal increases, a future renewal can ask for a much higher jump than expected.",
+      "ask": "Can we state a clear percentage cap on any rent increase if we renew?",
+      "see_also": ["KRA-9-10", "MTA-9"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-ENTRY-NOTICE",
+      "topic": "landlord_entry_notice",
+      "title": "Landlord entry and advance notice",
+      "detect": {
+        "present_any": ["enter\\s+(?:and\\s+)?inspect", "\\binspect\\s+(?:the\\s+)?(?:schedule\\s+)?(?:premises|flat|house)", "inspection\\s+of\\s+(?:the\\s+)?(?:schedule\\s+)?premises", "right\\s+of\\s+entry"],
+        "complete_if_any": ["\\d+\\s+(?:hours?|days?)\\s+(?:prior\\s+)?(?:written\\s+)?notice", "reasonable\\s+(?:prior\\s+)?notice.*daytime"],
+        "none_of": ["without\\s+(?:any\\s+)?prior\\s+notice", "at\\s+any\\s+time\\s+without"]
+      },
+      "why_it_matters": "Knowing how much advance notice the landlord will give before visiting avoids unexpected interruptions at home.",
+      "ask": "Can the entry clause say the landlord will give at least 24 or 48 hours' notice during reasonable daytime hours?",
+      "see_also": ["MTA-17", "TPA-108c"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-REPAIR-TIMELINE",
+      "topic": "repair_response_time",
+      "title": "Timeline for completing repairs",
+      "detect": {
+        "present_any": ["repairs?\\b", "plumbing", "wiring", "structural\\s+repair"],
+        "complete_if_any": ["repairs?.*within\\s+\\d+\\s+(?:days?|hours?|weeks?)", "within\\s+\\d+\\s+(?:days?|hours?).*repairs?"],
+        "none_of": []
+      },
+      "why_it_matters": "A clear response window helps both sides know how quickly leaks, wiring or structural issues should be fixed.",
+      "ask": "Can we add a timeframe (for example 3 to 7 days) for fixing urgent plumbing, electrical or structural repairs?",
+      "see_also": ["KRA-47", "MTA-15-2-6"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-SALE-OF-PROPERTY",
+      "topic": "property_sale",
+      "title": "What happens if the house is sold",
+      "detect": {
+        "present_any": ["sell\\w*\\s+(?:the\\s+)?(?:premises|property|flat|house)", "sale\\s+of\\s+(?:the\\s+)?(?:premises|property|flat|house)", "new\\s+owner", "transferee"],
+        "complete_if_any": ["continues?\\s+on\\s+the\\s+same\\s+terms", "binding\\s+on\\s+(?:the\\s+)?(?:new\\s+owner|transferee|successors)", "sale\\s+of\\s+(?:the\\s+)?(?:premises|property).*deposit"],
+        "none_of": []
+      },
+      "why_it_matters": "If the property changes hands mid-term, an explicit clause clarifies whether the lease continues and who returns your deposit.",
+      "ask": "Can the agreement say that if the home is sold during the term, existing tenancy terms and deposit responsibility pass to the new owner?",
+      "see_also": ["TPA-108c"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-REPLACEMENT-TENANT",
+      "topic": "replacement_tenant",
+      "title": "Finding a replacement tenant if leaving early",
+      "detect": {
+        "present_any": ["replacement\\s+tenant", "substitute\\s+tenant", "early\\s+(?:exit|termination|vacat)"],
+        "complete_if_any": ["replacement\\s+tenant", "substitute\\s+tenant"],
+        "none_of": []
+      },
+      "why_it_matters": "If a lock-in applies and your job or family situation shifts, introducing a replacement tenant can limit early-exit costs.",
+      "ask": "If I need to leave early, can I propose a suitable replacement tenant so rent is not charged for the whole remaining lock-in?",
+      "see_also": ["CA-74"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-RENT-RECEIPTS",
+      "topic": "rent_receipts_payment_mode",
+      "title": "Rent receipts and mode of payment",
+      "detect": {
+        "present_any": ["rent\\s+receipt", "mode\\s+of\\s+payment", "upi\\b", "neft\\b", "bank\\s+transfer", "cheque"],
+        "complete_if_any": ["rent\\s+receipts?.*(?:upi|neft|bank\\s+transfer|cheque|online)", "(?:upi|neft|bank\\s+transfer|cheque).*(?:rent\\s+)?receipts?"],
+        "none_of": []
+      },
+      "why_it_matters": "Stating the payment mode and receipt duty helps with HRA tax claims and proves rent was paid on time.",
+      "ask": "Can the agreement state the bank/UPI payment details and confirm monthly rent receipts will be issued?",
+      "see_also": ["KRA-27", "MTA-13"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-SUBLET-GUESTS",
+      "topic": "sublet_and_guests",
+      "title": "Sub-letting and guests policy",
+      "detect": {
+        "present_any": ["sub-?let\\w*", "under-?let\\w*", "guest\\w*", "visitor\\w*"],
+        "complete_if_any": ["(?:guest|visitor)\\w*.*(?:permit|allow|stay|days)", "(?:sub-?let\\w*).*(?:guest|visitor)\\w*"],
+        "none_of": []
+      },
+      "why_it_matters": "Saying only 'no sub-letting' leaves grey areas around family visitors or friends staying briefly.",
+      "ask": "Can the clause clarify that short-term family visitors or guests are allowed while prohibiting commercial sub-letting?",
+      "see_also": ["MTA-29"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-STAMP-REGISTRATION",
+      "topic": "stamp_and_registration",
+      "title": "Stamp duty, registration cost and who pays",
+      "detect": {
+        "present_any": ["stamp\\s+duty", "registration\\s+(?:cost|fee|charg)", "sub-?registrar"],
+        "complete_if_any": ["stamp\\s+duty.*(?:borne|paid)\\s+by.*(?:register|sub-?registrar)", "borne\\s+equally.*register"],
+        "none_of": []
+      },
+      "why_it_matters": "Agreements often omit who pays stamp paper or registration charges, or whether registration will be done.",
+      "ask": "Can the agreement mention who pays stamp duty and registration fees and whether registration is required?",
+      "see_also": ["KRA-4", "TPA-107", "RA-17-49"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-POLICE-ID-RETURN",
+      "topic": "police_verification_id",
+      "title": "Police verification and return of ID copies",
+      "detect": {
+        "present_any": ["police\\s+verif\\w*", "tenant\\s+verif\\w*", "id\\s+cop(?:y|ies)", "kyc\\s+document"],
+        "complete_if_any": ["police\\s+verif\\w*.*(?:return|destroy|deleted)\\w*.*(?:id|document|cop)", "id\\s+cop(?:y|ies).*(?:return|destroy)"],
+        "none_of": []
+      },
+      "why_it_matters": "Clarifying how police verification is submitted and that ID copies are returned or destroyed protects your personal documents.",
+      "ask": "Can we note how police verification is done and confirm self-attested ID copies are returned when the tenancy ends?",
+      "see_also": ["KRA-4"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-EXIT-PAINTING-CLEANING",
+      "topic": "exit_cleaning_painting",
+      "title": "Cleaning or painting basis at move-out",
+      "detect": {
+        "present_any": ["paint\\w*", "whitewash\\w*", "clean\\w*\\s+(?:cost|charg|fee)"],
+        "complete_if_any": ["normal\\s+wear\\s+and\\s+tear\\s+(?:is\\s+)?excluded", "actual\\s+documented\\s+damage\\s+with\\s+receipts", "professional\\s+cleaning.*receipt"],
+        "none_of": []
+      },
+      "why_it_matters": "Flat deductions for repainting or deep cleaning are often disputed unless tied to receipts or actual damage beyond wear and tear.",
+      "ask": "Can exit painting or cleaning charges be limited to actual documented cost or exclude normal wear and tear?",
+      "see_also": ["KRA-47-48-wear", "TPA-108m"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-NOTICE-ADDRESS",
+      "topic": "notice_formalities_address",
+      "title": "How and where formal notices must be sent",
+      "detect": {
+        "present_any": ["notice\\s+in\\s+writing", "written\\s+notice", "address\\s+for\\s+notice", "registered\\s+post"],
+        "complete_if_any": ["(?:email|registered\\s+post|speed\\s+post).*address\\w*", "postal\\s+and\\s+email\\s+address"],
+        "none_of": []
+      },
+      "why_it_matters": "If the agreement does not specify an email or postal address for notices, serving termination notice can later be challenged.",
+      "ask": "Can we list both parties' email and postal addresses as valid places to send written notice?",
+      "see_also": ["TPA-106"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-DISPUTE-FORUM",
+      "topic": "dispute_forum",
+      "title": "Which court or forum handles disputes",
+      "detect": {
+        "present_any": ["dispute\\w*", "arbitrat\\w*", "jurisdiction", "court\\w*"],
+        "complete_if_any": ["jurisdiction\\s+of\\s+(?:the\\s+)?(?:civil\\s+)?courts?\\s+(?:of|at|in)\\s+[A-Za-z]+", "courts?\\s+(?:of|at|in)\\s+Bengaluru"],
+        "none_of": ["sole\\s+arbitrator\\s+appointed\\s+solely\\s+by\\s+the\\s+lessor"]
+      },
+      "why_it_matters": "Knowing whether disputes go to local civil courts or neutral mediation avoids surprises over venue and fees.",
+      "ask": "Can disputes go to the local courts where the house is located (or a mutually agreed mediator) instead of a one-sided process?",
+      "see_also": ["REF-DISPUTE-FORUM"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "GAP-FURNITURE-PARKING",
+      "topic": "included_fittings_parking",
+      "title": "Included furniture, appliances and parking",
+      "detect": {
+        "present_any": ["furniture", "appliances?", "parking", "fittings?", "geyser", "wardrobe", "annexure"],
+        "complete_if_any": ["(?:parking|car\\s+parking|two-wheeler).*?(?:furniture|fittings|appliances|annexure)", "(?:furniture|fittings|appliances|geyser).*?included"],
+        "none_of": []
+      },
+      "why_it_matters": "Listing parking slots and included appliances prevents misunderstandings about what stays working or belongs to the flat.",
+      "ask": "Can the agreement or an annexure list whether parking and existing appliances or fittings are included?",
+      "see_also": ["MTA-15-1-16"],
+      "review_required": true,
+      "drafted_by": "assistant"
+    }
+  ]
+}

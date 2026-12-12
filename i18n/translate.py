@@ -201,6 +201,16 @@ class BaseTranslator:
         for c in r.clauses:
             for n in c.notes:
                 n.why = t(n.why)
+        if getattr(r, "gaps_heading", None):
+            r.gaps_heading = t(r.gaps_heading)
+        if getattr(r, "gaps_note", None):
+            r.gaps_note = t(r.gaps_note)
+        for g in getattr(r, "gaps", []):
+            g.title = t(g.title)
+            if g.status_note:
+                g.status_note = t(g.status_note)
+            g.why_it_matters = t(g.why_it_matters)
+            g.ask = t(g.ask)
         r.model = {**r.model, "translator": self.name, "translation_fallbacks": self.fallbacks,
                    "glossary_reviewed": REVIEWED.get(lang, False)}
         return r

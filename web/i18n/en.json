@@ -113,5 +113,9 @@
   "attention_pending_note": "{n} of these depend on provisions awaiting verification",
   "which_law_title": "Which law protects me?",
   "what_still_applies": "What still applies to you",
-  "check_degraded": "Check numbers and missing items (model not ready)"
+  "check_degraded": "Check numbers and missing items (model not ready)",
+  "gaps_summary": "{n} things not addressed",
+  "gaps_title": "Not addressed in the text we read",
+  "gaps_missing_note": "Pages may be missing if you did not add them all.",
+  "related_provision": "Related provision"
 }

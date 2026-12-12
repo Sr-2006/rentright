@@ -161,6 +161,22 @@ function renderReport() {
     );
   }
   $("#n-notes").textContent = r.summary.notes ? t("vague_notes", { n: r.summary.notes }) : "";
+  const ng = $("#n-gaps");
+  if (ng) ng.textContent = r.summary.gaps_count ? t("gaps_summary", { n: r.summary.gaps_count }) : "";
+  const gb = $("#gaps-block");
+  if (gb) {
+    const gaps = r.gaps || [];
+    gb.hidden = !gaps.length;
+    $("#gaps-heading").textContent = r.gaps_heading || t("gaps_title");
+    $("#gaps-note").textContent = r.gaps_note || t("gaps_missing_note");
+    $("#gaps-list").replaceChildren(...gaps.map(g => el("li", {},
+      el("strong", { text: g.title }),
+      g.status_note ? el("div", { class: "muted", text: g.status_note }) : null,
+      el("p", { text: g.why_it_matters }),
+      el("p", {}, el("em", { text: t("ask") + ": " }), g.ask),
+      ...(g.see_also || []).map(ci => el("span", { class: "chip muted", text: `${t("related_provision")}: ${ci.title || ci.id}` })),
+    )));
+  }
   const probs = [...(state.warnings || []), ...r.problems];
   if (state.lang !== "en" && r.language !== state.lang) probs.unshift(t("translation_unavailable", { lang: LANGS[state.lang] }));
   if (r.scope_note) probs.unshift(r.scope_note);

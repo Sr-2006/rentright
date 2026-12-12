@@ -19,6 +19,7 @@ from .categorise import BATCH as CAT_BATCH
 from .categorise import categorise
 from .explain import explain
 from .extract import extract
+from .gaps import detect_gaps
 from .judge import judge_all
 from .lawset import compute_lawset_version
 from .llm import LLMUnavailable
@@ -94,7 +95,7 @@ def _build_clauses(
     return out_clauses
 
 
-def _summary_for(out_clauses: list[ClauseOut]) -> Summary:
+def _summary_for(out_clauses: list[ClauseOut], gaps_count: int = 0) -> Summary:
     body = [c for c in out_clauses if c.kind == "clause"]
     return Summary(
         attention=sum(c.status == "attention" for c in body),
@@ -104,6 +105,7 @@ def _summary_for(out_clauses: list[ClauseOut]) -> Summary:
         noting=sum(c.status == "noting" for c in body),
         standard=sum(c.status in ("standard", "note") for c in body),
         notes=sum(len(c.notes) for c in body),
+        gaps_count=gaps_count,
     )
 
 
@@ -281,6 +283,7 @@ def _analyse_inner(
     }
 
     rule_flags = rules.run_all(terms, g.status)
+    gaps_res = detect_gaps(clauses)
     for f in rule_flags:
         idx = sources.get(ENTRY_TERM.get(f.entry_ids[0], ""))
         if idx is None:
@@ -312,8 +315,9 @@ def _analyse_inner(
             degraded_reasons=list(degraded_reasons),
             degraded_banner=(DEGRADED_BANNER if degraded_reasons else None),
             gate=gate_out, which_law=which_law, rent_conflict=rent_conflict, confirm_items=list(confirm_items),
-            summary=_summary_for(partial_clauses), key_facts=_key_facts_for(terms),
+            summary=_summary_for(partial_clauses, len(gaps_res.shown)), key_facts=_key_facts_for(terms),
             clauses=partial_clauses, agreement_flags=partial_flags.get(None, []),
+            gaps=list(gaps_res.shown), gaps_heading=gaps_res.heading, gaps_note=gaps_res.missing_pages_note,
             problems=list(problems), analysed_on_translation=on_translation,
             partial=True, masking_counts=dict(masked.counts),
             model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
@@ -384,8 +388,10 @@ def _analyse_inner(
                     degraded_reasons=degraded_reasons,
                     degraded_banner=(DEGRADED_BANNER if mode == "degraded" else None),
                     gate=gate_out, which_law=which_law, rent_conflict=rent_conflict, confirm_items=confirm_items,
-                    summary=_summary_for(out_clauses), key_facts=_key_facts_for(terms), clauses=out_clauses,
-                    agreement_flags=flags_by_clause.get(None, []), problems=problems,
+                    summary=_summary_for(out_clauses, len(gaps_res.shown)), key_facts=_key_facts_for(terms), clauses=out_clauses,
+                    agreement_flags=flags_by_clause.get(None, []),
+                    gaps=gaps_res.shown, gaps_heading=gaps_res.heading, gaps_note=gaps_res.missing_pages_note,
+                    problems=problems,
                     analysed_on_translation=on_translation,
                     masking_counts=dict(masked.counts),
                     model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),

@@ -132,12 +132,25 @@ class WhichLawCard(BaseModel):
     rent_source_note: str | None = None
 
 
+class GapOut(BaseModel):
+    id: str
+    topic: str
+    title: str
+    status: str  # "not_found" | "partial" | "covered"
+    status_note: str = ""
+    why_it_matters: str
+    ask: str
+    see_also: list[Citation] = []
+    review_required: bool = True
+
+
 class Summary(BaseModel):
     attention: int
     attention_pending: int = 0
     noting: int
     standard: int
     notes: int
+    gaps_count: int = 0
 
 
 class Report(BaseModel):
@@ -151,6 +164,9 @@ class Report(BaseModel):
     key_facts: KeyFacts
     clauses: list[ClauseOut]
     agreement_flags: list[FlagOut] = []
+    gaps: list[GapOut] = []
+    gaps_heading: str = "Not addressed in the text we read"
+    gaps_note: str = "Pages may be missing if you did not add them all."
     problems: list[str] = []
     analysed_on_translation: bool = False
     partial: bool = False
