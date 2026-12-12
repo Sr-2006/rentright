@@ -1144,6 +1144,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/health", health),
         Route("/evidence", spa_index),
         Route("/help", spa_index),
+        Route("/condition", spa_index),
     ]
     if WEB.exists():
         routes.append(Mount("/", StaticFiles(directory=WEB, html=True), name="web"))

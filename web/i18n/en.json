@@ -224,5 +224,7 @@
   "neg_builder_title": "Request-for-changes builder",
   "neg_compile": "Build message",
   "neg_copy": "Copy message",
-  "neg_whatsapp": "WhatsApp message"
+  "neg_whatsapp": "WhatsApp message",
+  "cond_link": "Condition record",
+  "cond_title": "Move-in & move-out condition record"
 }

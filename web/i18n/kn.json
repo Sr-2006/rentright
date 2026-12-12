@@ -225,5 +225,7 @@
   "neg_builder_title": "ಬದಲಾವಣೆ ಕೋರಿಕೆ ಸಂದೇಶ ತಯಾರಕ",
   "neg_compile": "ಸಂದೇಶ ತಯಾರಿಸಿ",
   "neg_copy": "ಸಂದೇಶ ನಕಲಿಸಿ",
-  "neg_whatsapp": "WhatsApp ಸಂದೇಶ"
+  "neg_whatsapp": "WhatsApp ಸಂದೇಶ",
+  "cond_link": "ಮನೆ ಸ್ಥಿತಿ ದಾಖಲೆ",
+  "cond_title": "ಮನೆ ಪ್ರವೇಶ ಮತ್ತು ನಿರ್ಗಮನ ಸ್ಥಿತಿ ದಾಖಲೆ"
 }

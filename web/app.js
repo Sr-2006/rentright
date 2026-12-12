@@ -1225,6 +1225,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   on("#help-back", "click", () => { history.pushState(null, "", "./"); show("start"); });
   $$("[data-nav=evidence]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "evidence"); openEvidence(); }));
   $$("[data-nav=help]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "help"); openHelp(); }));
+  $$("[data-nav=condition]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "condition"); show("condition"); window.openCondition?.(); }));
   on("#clear-device", "click", clearAllLocal);
   on("#retry-same", "click", () => submitCore($("#questions")));
   $$("input[name=age]").forEach(r => r.addEventListener("change", () => {
@@ -1310,6 +1311,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     await openEvidence();
   } else if (window.location.pathname.endsWith("/help")) {
     await openHelp();
+  } else if (window.location.pathname.endsWith("/condition")) {
+    show("condition");
+    await window.openCondition?.();
   } else if (new URLSearchParams(window.location.search).get("demo") === "1") {
     await runDemoSample();
   }

@@ -225,5 +225,7 @@
   "neg_builder_title": "बदलाव अनुरोध संदेश निर्माता",
   "neg_compile": "संदेश बनाएँ",
   "neg_copy": "संदेश कॉपी करें",
-  "neg_whatsapp": "WhatsApp संदेश"
+  "neg_whatsapp": "WhatsApp संदेश",
+  "cond_link": "स्थिति रिकॉर्ड",
+  "cond_title": "घर प्रवेश और निकास स्थिति रिकॉर्ड"
 }

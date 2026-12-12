@@ -225,5 +225,7 @@
   "neg_builder_title": "മാറ്റങ്ങൾ അഭ്യർത്ഥിക്കുന്ന സന്ദേശം",
   "neg_compile": "സന്ദേശം തയ്യാറാക്കുക",
   "neg_copy": "സന്ദേശം പകർത്തുക",
-  "neg_whatsapp": "WhatsApp സന്ദേശം"
+  "neg_whatsapp": "WhatsApp സന്ദേശം",
+  "cond_link": "അവസ്ഥാ രേഖ",
+  "cond_title": "വീട് പ്രവേശനവും ഒഴിയലും അവസ്ഥാ രേഖ"
 }

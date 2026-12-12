@@ -125,6 +125,7 @@
       <h2 data-t="about_title"></h2>
       <p data-t="about_body"></p>
       <a class="btn" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
+      <a class="btn" href="condition" data-nav="condition" data-t="cond_link"></a>
     </div>
   </section>
 
@@ -313,6 +314,7 @@
     </div>
 
     <div class="block end">
+      <a class="btn" href="condition" data-nav="condition" data-t="cond_link"></a>
       <a class="btn" href="help" data-nav="help" data-t="help_link"></a>
       <button type="button" class="btn" data-action="restart" data-t="new_check"></button>
       <button type="button" class="btn danger" id="delete" data-t="delete"></button>
@@ -331,6 +333,40 @@
     <h1 id="evidence-heading" class="screen-heading" tabindex="-1" data-t="evidence_title"></h1>
     <div id="evidence-body" class="block"></div>
     <button type="button" id="evidence-back" class="btn" data-t="back_home"></button>
+  </section>
+
+  <!-- Condition record (WP-27, browser-only) -->
+  <section id="condition" class="screen" hidden>
+    <h1 id="cond-heading" class="screen-heading" tabindex="-1" data-t="cond_title"></h1>
+    <p class="muted block">Self-made record, not a notarised one. Saved only inside your browser (IndexedDB) with device timestamps and SHA-256 photo hashes. Zero server upload and zero location tracking.</p>
+    <div id="cond-clause-links" class="block" hidden></div>
+    <div class="block row-tools">
+      <button type="button" id="cond-mode-movein" class="btn primary">Move-in mode</button>
+      <button type="button" id="cond-mode-moveout" class="btn">Move-out comparison</button>
+    </div>
+    <div class="block">
+      <h2>Meter readings</h2>
+      <div class="row-tools">
+        <label class="field">Electricity <input id="cond-meter-electricity" type="number" inputmode="decimal"></label>
+        <label class="field">Water <input id="cond-meter-water" type="number" inputmode="decimal"></label>
+        <label class="field">Gas <input id="cond-meter-gas" type="number" inputmode="decimal"></label>
+      </div>
+      <label class="field">Meter photo <input id="cond-meter-photo" type="file" accept="image/*" capture="environment" multiple></label>
+      <div id="cond-meter-photos" class="thumbs"></div>
+    </div>
+    <div class="block row-tools">
+      <label class="sr-only" for="cond-custom-room">Custom room name</label>
+      <input id="cond-custom-room" type="text" placeholder="Add custom room (e.g. Study)">
+      <button type="button" id="cond-add-room" class="btn">Add room</button>
+    </div>
+    <div id="cond-rooms"></div>
+    <div class="block row-tools">
+      <button type="button" id="cond-print-preview" class="btn primary">Print record preview</button>
+      <button type="button" id="cond-export-zip" class="btn">Download originals (ZIP)</button>
+      <button type="button" id="cond-wipe" class="btn danger">Wipe browser record</button>
+      <button type="button" id="cond-back" class="btn" data-t="back_home"></button>
+    </div>
+    <div id="cond-print-sheet" class="block" hidden></div>
   </section>
 </main>
 
@@ -372,9 +408,11 @@
     <span data-t="footer"></span>
     · <a id="open-help" href="help" data-nav="help" data-t="help_link"></a>
     · <a id="open-evidence" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
+    · <a id="open-condition" href="condition" data-nav="condition" data-t="cond_link"></a>
   </nav>
 </footer>
 <script src="negotiation.js" defer></script>
+<script src="condition.js" defer></script>
 <script src="app.js"></script>
 </body>
 </html>

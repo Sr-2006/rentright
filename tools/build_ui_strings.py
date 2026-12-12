@@ -182,6 +182,8 @@ HI = {
     "neg_compile": "संदेश बनाएँ",
     "neg_copy": "संदेश कॉपी करें",
     "neg_whatsapp": "WhatsApp संदेश",
+    "cond_link": "स्थिति रिकॉर्ड",
+    "cond_title": "घर प्रवेश और निकास स्थिति रिकॉर्ड",
 }
 
 TE = {
@@ -356,6 +358,8 @@ TE = {
     "neg_fallback": "చిన్న ప్రత్యామ్నాయం",
     "neg_builder_title": "మార్పుల అభ్యర్థన సందేశ తయారీ",
     "neg_compile": "సందేశం తయారుచేయండి",
+    "cond_link": "స్థితి రికార్డు",
+    "cond_title": "ఇంటి ప్రవేశ & నిష్క్రమణ స్థితి రికార్డు",
     "neg_copy": "సందేశం కాపీ చేయండి",
     "neg_whatsapp": "WhatsApp సందೇಶం",
 }
@@ -535,6 +539,8 @@ TA = {
     "neg_compile": "செய்தி உருவாக்கு",
     "neg_copy": "செய்தியை நகலெடு",
     "neg_whatsapp": "WhatsApp செய்தி",
+    "cond_link": "நிலை பதிவு",
+    "cond_title": "குடியேற்ற & காலி நிலை பதிவு",
 }
 
 ML = {
@@ -712,6 +718,8 @@ ML = {
     "neg_compile": "സന്ദേശം തയ്യാറാക്കുക",
     "neg_copy": "സന്ദേശം പകർത്തുക",
     "neg_whatsapp": "WhatsApp സന്ദേശം",
+    "cond_link": "അവസ്ഥാ രേഖ",
+    "cond_title": "വീട് പ്രവേശനവും ഒഴിയലും അവസ്ഥാ രേഖ",
 }
 
 LANGS = {"hi": ("Hindi", HI), "te": ("Telugu", TE), "ta": ("Tamil", TA), "ml": ("Malayalam", ML)}
