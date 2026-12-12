@@ -117,6 +117,7 @@ class Report(BaseModel):
     agreement_flags: list[FlagOut] = []
     problems: list[str] = []
     analysed_on_translation: bool = False
+    partial: bool = False
     disclaimer: str = DISCLAIMER
     notifications_note: str = NOTIFICATIONS_NOTE
     scope_note: str | None = None

@@ -21,7 +21,7 @@ def get_client(provider: str | None = None) -> BaseLLM:
     provider = (provider or os.getenv("LLM_PROVIDER", "ollama")).lower()
     cache_env = os.getenv("LLM_CACHE", "off").strip().lower()
     cache = DiskCache(ROOT / ".cache" / "llm") if cache_env in ("on", "1", "true", "yes") else None
-    timeout = float(os.getenv("LLM_TIMEOUT_S", "120"))
+    timeout = float(os.getenv("LLM_TIMEOUT_S", "60"))
     if provider == "ollama":
         from .ollama import OllamaClient
         return OllamaClient(os.getenv("OLLAMA_MODEL", ""), os.getenv("OLLAMA_URL", "http://localhost:11434"),

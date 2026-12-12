@@ -113,7 +113,7 @@ async function poll() {
   const r = await fetch(`api/jobs/${state.job}`).then(x => x.json()).catch(() => null);
   if (!r) return setTimeout(poll, 2000);
   renderStages(r.stage, r.status === "done");
-  if (r.status === "failed") return fail(r.error);
+  if (r.status === "failed") return fail((r.error && r.error.message) || r.error || "Failed");
   if (r.status === "done") { state.warnings = r.warnings || []; await fetchReport(); show("report"); return; }
   setTimeout(poll, 1500);
 }

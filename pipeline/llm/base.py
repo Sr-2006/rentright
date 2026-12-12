@@ -7,6 +7,7 @@ from typing import Type, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from ..masking import find_personal_data
+from ..runtime import check_stop
 from .cache import DiskCache
 
 log = logging.getLogger("rentright.llm")
@@ -36,10 +37,12 @@ class TransientError(LLMError):
 class BaseLLM:
     provider = "base"
 
-    def __init__(self, model: str, cache: DiskCache | None = None, timeout_s: float = 120):
+    def __init__(self, model: str, cache: DiskCache | None = None, timeout_s: float = 60,
+                 retry_budget_s: float = 150):
         self.model = model
         self.cache = cache
         self.timeout_s = timeout_s
+        self.retry_budget_s = retry_budget_s
         self.calls = 0
         self.seconds = 0.0
 
@@ -92,13 +95,16 @@ class BaseLLM:
 
     def _call_with_backoff(self, system: str, user: str, schema: dict) -> str:
         delay = 2.0
+        budget_start = time.monotonic()
         for attempt in range(3):
+            check_stop()
             t0 = time.monotonic()
             try:
                 out = self._complete(system, user, schema)
                 return out
             except TransientError as e:
-                if attempt == 2:
+                elapsed_budget = time.monotonic() - budget_start
+                if attempt == 2 or elapsed_budget + delay >= self.retry_budget_s:
                     raise LLMUnavailable(str(e)) from e
                 log.warning("transient error, retrying in %.0fs: %s", delay, e)
                 time.sleep(delay)

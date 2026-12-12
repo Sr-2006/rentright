@@ -33,9 +33,10 @@ from pipeline.llm.cache import CURRENT_JOB_ID, DiskCache
 from pipeline.llm.factory import strict_local_enabled
 from pipeline.report import LAW_TEXT_DIR, citation
 from pipeline.run import Answers, analyse
+from pipeline.runtime import JobCancelled, JobTimeout
 
 from .html_builder import esc, html_document, tag
-from .jobs import Job, JobStore, new_upload_dir, remove_upload_dir
+from .jobs import Job, JobStore, job_timeout_s, new_upload_dir, remove_upload_dir
 
 CSP_HEADER = (
     "default-src 'self'; img-src 'self' data: blob:; "
@@ -263,17 +264,50 @@ def _validation_err(exc: ValidationError, status: int = 422) -> JSONResponse:
 
 
 def process(state: State, job: Job, paths: list[Path], text: str | None, answers: Answers, updir: Path | None):
-    def stage(s):
-        job.stage = s
-    job.status = "running"
+    if job.cancelled:
+        remove_upload_dir(updir)
+        job.updir = None
+        return
+
+    timeout_s = job_timeout_s()
+    state.store.mark_started(job, timeout_s)
     job.updir = updir
+
+    def _on_timeout():
+        job.timed_out = True
+        if job.status in ("queued", "running") and not job.cancelled:
+            job.status = "failed"
+            job.error_code = "job_timeout"
+            job.error = "This check took too long and timed out."
+
+    timer = threading.Timer(timeout_s, _on_timeout)
+    timer.daemon = True
+    timer.start()
+
+    def _should_stop() -> str | None:
+        if job.cancelled:
+            return "cancelled"
+        if job.timed_out or (job.deadline is not None and time.time() > job.deadline):
+            job.timed_out = True
+            return "job_timeout"
+        return None
+
+    def _on_progress(stage_name: str, done_val: int, total_val: int) -> None:
+        state.store.record_progress(job, stage_name, done_val, total_val)
+
+    def _on_partial(partial_rep) -> None:
+        if not job.cancelled and not job.timed_out:
+            job.partial_report = partial_rep
+
     doc = None
     tok = CURRENT_JOB_ID.set(job.id)
     try:
         if paths:
             from ingest import read_document
-            stage("reading_pages")
+            _on_progress("reading_pages", 0, 1)
             doc = read_document(paths)
+            if job.cancelled:
+                raise JobCancelled("Check was cancelled.")
             job.warnings += doc.warnings
             job.pages = [{"index": p.index, "image": p.preview_b64(), "ok": p.ok, "problem": p.problem}
                          for p in doc.pages]
@@ -283,7 +317,12 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
         job.updir = None
         if not text or len(text.strip()) < 40:
             raise ValueError("No readable agreement text was found. Try clearer photos or paste the text.")
-        report = analyse(text, answers, state.llm, state.translator, "en", on_stage=stage)
+        report = analyse(
+            text, answers, state.llm, state.translator, "en",
+            on_progress=_on_progress, on_partial=_on_partial, should_stop=_should_stop,
+        )
+        if job.cancelled:
+            raise JobCancelled("Check was cancelled.")
         if doc and doc.words:
             for c in report.clauses:
                 if c.original_text is None:
@@ -293,17 +332,31 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
                         job.boxes[f"f{c.index}-{j}"] = doc.boxes_for_span(*f.doc_span)
         job.report = report
         if job.language != "en" and state.translator:
-            stage("translating")
+            _on_progress("translating", job.progress_done, max(job.progress_total, job.progress_done + 1))
             job.translated[job.language] = state.translator.translate_report(report, job.language)
-        job.status, job.stage = "done", "done"
+        if not job.cancelled and not job.timed_out:
+            job.status, job.stage = "done", "done"
+    except JobCancelled:
+        job.status = "cancelled"
+        job.pages.clear()
+        job.boxes.clear()
+        job.translated.clear()
+        job.partial_report = None
+    except JobTimeout:
+        job.status = "failed"
+        job.error_code = "job_timeout"
+        job.error = "This check took too long and timed out."
     except LLMUnavailable as e:
-        job.status, job.error = "failed", f"The local model is not available: {e}"
+        job.status, job.error_code, job.error = "failed", "llm_unavailable", f"The local model is not available: {e}"
     except (LLMError, ValueError, RuntimeError) as e:
-        job.status, job.error = "failed", str(e)
+        job.status, job.error_code, job.error = "failed", "job_failed", str(e)
     except Exception as e:  # never leak a stack trace to the phone
         log.exception("job %s failed", job.id)
-        job.status, job.error = "failed", f"Something went wrong while reading the agreement ({type(e).__name__})."
+        job.status = "failed"
+        job.error_code = "internal_error"
+        job.error = f"Something went wrong while reading the agreement ({type(e).__name__})."
     finally:
+        timer.cancel()
         CURRENT_JOB_ID.reset(tok)
         remove_upload_dir(updir)
         job.updir = None
@@ -365,6 +418,13 @@ def create_app(llm=None, translator=None) -> Starlette:
                 "Preview memory limit reached (500 MB). Please delete an existing report before starting a new check.",
                 code="preview_memory_limit",
             )
+        if not state.store.can_enqueue():
+            return err(
+                429,
+                "Too many checks are waiting in the queue. Please try again in a minute.",
+                code="queue_full",
+                headers={"Retry-After": "10"},
+            )
         try:
             req_data = AnalyzeRequest(
                 area=str(form.get("area") or "bengaluru"),
@@ -425,15 +485,45 @@ def create_app(llm=None, translator=None) -> Starlette:
         job = state.store.get(request.path_params["job_id"])
         if not job:
             return err(404, "This check has expired or does not exist.", code="job_not_found")
-        return JSONResponse({"status": job.status, "stage": job.stage, "error": job.error,
-                             "warnings": job.warnings})
+        if job.status == "running" and job.deadline and time.time() > job.deadline:
+            job.timed_out = True
+            job.status = "failed"
+            job.error_code = "job_timeout"
+            job.error = "This check took too long and timed out."
+        elapsed = round(time.time() - job.started_at, 1) if job.started_at else 0.0
+        err_obj = {"code": job.error_code or "job_failed", "message": job.error} if job.error else None
+        return JSONResponse({
+            "status": job.status,
+            "stage": job.stage,
+            "progress": {"done": job.progress_done, "total": job.progress_total},
+            "current_clause": job.current_clause,
+            "queue_position": state.store.queue_position(job.id),
+            "elapsed_s": elapsed,
+            "eta_s": state.store.eta_s(job),
+            "warnings": job.warnings,
+            "error": err_obj,
+        })
 
-    def _report_sync(job: Job, lang: str):
+    async def cancel_job(request: Request):
+        job_id = request.path_params["job_id"]
+        cache = getattr(state._llm, "cache", None)
+        if cache is None and (ROOT / ".cache" / "llm" / "manifest.json").exists():
+            cache = DiskCache(ROOT / ".cache" / "llm")
+        job = state.store.cancel(job_id, cache=cache)
+        if not job:
+            return err(404, "This check has expired or does not exist.", code="job_not_found")
+        return JSONResponse({"cancelled": True, "status": job.status})
+
+    def _report_sync(job: Job, lang: str, base_report=None):
+        src = base_report or job.report
         if lang == "en" or lang not in LANG_CODES:
-            return job.report
-        if lang not in job.translated and state.translator:
-            job.translated[lang] = state.translator.translate_report(job.report, lang)
-        return job.translated.get(lang, job.report)
+            return src
+        if base_report is None and lang not in job.translated and state.translator:
+            job.translated[lang] = state.translator.translate_report(src, lang)
+            return job.translated.get(lang, src)
+        if base_report is not None and state.translator:
+            return state.translator.translate_report(src, lang)
+        return job.translated.get(lang, src)
 
     def _done(request) -> Job | JSONResponse:
         job = state.store.get(request.path_params["job_id"])
@@ -453,13 +543,23 @@ def create_app(llm=None, translator=None) -> Starlette:
         lang = _validated_lang(request.query_params.get("lang"), "en")
         if isinstance(lang, JSONResponse):
             return lang
-        job = _done(request)
-        if isinstance(job, JSONResponse):
-            return job
+        want_partial = request.query_params.get("partial") == "1"
+        job = state.store.get(request.path_params["job_id"])
+        if not job:
+            return err(404, "This report has expired or was deleted.", code="report_not_found")
+        is_partial = False
+        base_rep = None
+        if job.status != "done":
+            if want_partial and job.partial_report is not None:
+                is_partial = True
+                base_rep = job.partial_report
+            else:
+                return err(409, "The report is not ready yet.", code="report_not_ready")
         if request.query_params.get("lang") is None:
             lang = job.language if job.language in LANG_CODES else "en"
-        rep = await _run_model(_report_sync, job, lang)
-        return JSONResponse({"report": rep.model_dump(mode="json"), "pages": job.pages, "boxes": job.boxes,
+        rep = await _run_model(_report_sync, job, lang, base_rep)
+        return JSONResponse({"report": rep.model_dump(mode="json"), "partial": is_partial,
+                             "pages": job.pages, "boxes": job.boxes,
                              "translation_available": state.translator is not None,
                              "languages": {c: lg.native_name for c, lg in LANGUAGES.items()},
                              "translator_error": state.translator_error})
@@ -576,6 +676,7 @@ def create_app(llm=None, translator=None) -> Starlette:
     routes = [
         Route("/api/analyze", analyze, methods=["POST"]),
         Route("/api/jobs/{job_id}", job_status),
+        Route("/api/jobs/{job_id}/cancel", cancel_job, methods=["POST"]),
         Route("/api/reports/{job_id}", report, methods=["GET"]),
         Route("/api/reports/{job_id}", delete_report, methods=["DELETE"]),
         Route("/api/reports/{job_id}/share", share),

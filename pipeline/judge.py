@@ -6,6 +6,7 @@ must cite one of those ids and quote the clause word for word; anything else is 
 """
 import logging
 import re
+from collections.abc import Callable
 from typing import Literal
 
 from pydantic import BaseModel
@@ -14,6 +15,7 @@ from . import prompts
 from .lawset import LawSet, ReferenceSet, default_lawset, default_refset
 from .llm import NeedsManualReview
 from .models import Flag, GateStatus
+from .runtime import check_stop
 from .splitter import Clause
 
 log = logging.getLogger("rentright.judge")
@@ -74,7 +76,7 @@ def find_evidence(evidence: str, clause_text: str) -> tuple[int, int] | None:
     if len(words) < 2:
         return None
     pattern = r"\W*".join(re.escape(w) for w in words)
-    m = re.search(pattern, clause_text, re.I)
+    m = re.search(pattern, clause_text, re.IGNORECASE)
     return (m.start(), m.end()) if m else None
 
 
@@ -103,16 +105,26 @@ def judge_clause(clause: Clause, gate: GateStatus, llm, ls: LawSet | None = None
                 clause.text[span[0]:span[1]], span)
 
 
-def judge_all(clauses: list[Clause], gate: GateStatus, llm) -> tuple[list[Flag], list[int]]:
+def judge_all(
+    clauses: list[Clause],
+    gate: GateStatus,
+    llm,
+    on_clause: Callable[[Clause], None] | None = None,
+) -> tuple[list[Flag], list[int]]:
     flags, review = [], []
     for c in clauses:
         if c.kind != "clause":
             continue
+        check_stop()
         try:
             f = judge_clause(c, gate, llm)
         except NeedsManualReview:
             review.append(c.index)
+            if on_clause:
+                on_clause(c)
             continue
         if f:
             flags.append(f)
+        if on_clause:
+            on_clause(c)
     return flags, review

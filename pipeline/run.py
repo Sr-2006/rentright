@@ -4,8 +4,9 @@ masking -> splitting -> (source language -> English) -> categories -> key terms 
 -> rule checks -> constrained judgment -> validation -> wording notes -> explanations -> report
 """
 import logging
+import math
 import time
-from typing import Callable
+from collections.abc import Callable
 
 from pydantic import BaseModel
 
@@ -14,14 +15,30 @@ from i18n.languages import get as get_language
 
 from . import gate as gate_mod
 from . import rules
+from .categorise import BATCH as CAT_BATCH
 from .categorise import categorise
 from .explain import explain
 from .extract import extract
 from .judge import judge_all
 from .masking import mask
 from .models import Flag, GateInput, GateStatus
-from .report import (GATE_TEXT, LABEL_TEXT, SEVERITY, ClauseOut, Explanation, FlagOut, GateOut, KeyFacts,
-                     NoteOut, Report, Summary, citation, now, status_for)
+from .report import (
+    GATE_TEXT,
+    LABEL_TEXT,
+    SEVERITY,
+    ClauseOut,
+    Explanation,
+    FlagOut,
+    GateOut,
+    KeyFacts,
+    NoteOut,
+    Report,
+    Summary,
+    citation,
+    now,
+    status_for,
+)
+from .runtime import STOP_CHECK, check_stop
 from .splitter import Clause, split
 from .validator import validate
 from .wording import find_vague
@@ -49,13 +66,96 @@ SCOPE_NOTE = ("The law checked here is Karnataka state law and central law that 
               "If the house is in another state, that state's own rent law was not checked.")
 
 
-def analyse(text: str, answers: Answers, llm, translator=None, language: str = "en",
-            on_stage: Callable[[str], None] | None = None, current_year: int | None = None) -> Report:
-    t0 = time.monotonic()
-    stage = on_stage or (lambda s: None)
-    problems: list[str] = []
+def _build_clauses(
+    clauses: list[Clause],
+    flags_by_clause: dict[int | None, list[FlagOut]],
+    notes_by_clause: dict[int, list[NoteOut]],
+    masked,
+    review: set[int],
+) -> list[ClauseOut]:
+    out_clauses = []
+    for c in clauses:
+        fl = sorted(flags_by_clause.get(c.index, []), key=lambda x: -x.severity)
+        notes = notes_by_clause.get(c.index, [])
+        out_clauses.append(ClauseOut(
+            index=c.index, number=c.number, kind=c.kind, category=c.category,
+            text=c.text, original_text=c.original_text,
+            source_language=c.source_language,
+            start=masked.to_original(c.start), end=masked.to_original(c.end),
+            status=status_for(fl, notes), flags=fl, notes=notes,
+            needs_manual_review=c.index in review,
+        ))
+    return out_clauses
 
-    stage("finding_clauses")
+
+def _summary_for(out_clauses: list[ClauseOut]) -> Summary:
+    body = [c for c in out_clauses if c.kind == "clause"]
+    return Summary(
+        attention=sum(c.status == "attention" for c in body),
+        noting=sum(c.status == "noting" for c in body),
+        standard=sum(c.status in ("standard", "note") for c in body),
+        notes=sum(len(c.notes) for c in body),
+    )
+
+
+def _key_facts_for(terms) -> KeyFacts:
+    months = round(terms.deposit / terms.monthly_rent, 1) if terms.deposit and terms.monthly_rent else None
+    return KeyFacts(
+        monthly_rent=terms.monthly_rent, deposit=terms.deposit, deposit_months=months,
+        start_date=terms.start_date, end_date=terms.end_date, term_months=terms.term_months,
+        lock_in_months=terms.lock_in_months, tenant_notice_days=terms.tenant_notice_days,
+        landlord_notice_days=terms.landlord_notice_days, escalation_pct=terms.escalation_pct,
+        renewal=terms.renewal, renewal_notice_days=terms.renewal_notice_days,
+        late_fee_annual_pct=terms.late_fee_annual_pct, brokerage=terms.brokerage,
+    )
+
+
+def analyse(
+    text: str,
+    answers: Answers,
+    llm,
+    translator=None,
+    language: str = "en",
+    on_stage: Callable[[str], None] | None = None,
+    on_progress: Callable[[str, int, int], None] | None = None,
+    on_partial: Callable[[Report], None] | None = None,
+    should_stop: Callable[[], str | None] | None = None,
+    current_year: int | None = None,
+) -> Report:
+    t0 = time.monotonic()
+    tok = STOP_CHECK.set(should_stop) if should_stop else None
+    try:
+        return _analyse_inner(
+            t0, text, answers, llm, translator, language,
+            on_stage, on_progress, on_partial, current_year,
+        )
+    finally:
+        if tok is not None:
+            STOP_CHECK.reset(tok)
+
+
+def _analyse_inner(
+    t0: float,
+    text: str,
+    answers: Answers,
+    llm,
+    translator,
+    language: str,
+    on_stage: Callable[[str], None] | None,
+    on_progress: Callable[[str, int, int], None] | None,
+    on_partial: Callable[[Report], None] | None,
+    current_year: int | None,
+) -> Report:
+    def report_progress(stage_name: str, done_val: int, total_val: int) -> None:
+        if on_stage:
+            on_stage(stage_name)
+        if on_progress:
+            on_progress(stage_name, done_val, total_val)
+
+    problems: list[str] = []
+    check_stop()
+    report_progress("finding_clauses", 0, 1)
+
     masked = mask(text)
     clauses = split(masked.text, llm)
     on_translation = False
@@ -67,15 +167,31 @@ def analyse(text: str, answers: Answers, llm, translator=None, language: str = "
         else:
             for c in clauses:
                 if source.share_of(c.text) > 0.3:
+                    check_stop()
                     c.original_text = c.text
                     c.source_language = source.code
                     c.text = translator.to_english(c.text, source.code)
             on_translation = True
-    review = set(categorise(clauses, llm))
 
-    stage("checking_law")
+    body_clauses = [c for c in clauses if c.kind == "clause"]
+    n_batches = max(1, math.ceil(len(body_clauses) / CAT_BATCH)) if body_clauses else 0
+    done = 0
+    total = max(1, n_batches + 1 + len(body_clauses))
+
+    def _on_batch(_b_idx: int, _b_tot: int) -> None:
+        nonlocal done
+        done += 1
+        report_progress("finding_clauses", done, total)
+
+    review = set(categorise(clauses, llm, on_batch=_on_batch))
+
+    check_stop()
+    report_progress("checking_law", done, total)
     terms, sources, extract_problems = extract(clauses, llm)
     problems += extract_problems
+    done += 1
+    report_progress("checking_law", done, total)
+
     gi = GateInput(area=answers.area, monthly_rent=answers.monthly_rent or terms.monthly_rent,
                    completion_year=answers.completion_year, use=answers.use,
                    plinth_area_sqm=answers.plinth_area_sqm, landlord_type=answers.landlord_type,
@@ -85,19 +201,61 @@ def analyse(text: str, answers: Answers, llm, translator=None, language: str = "
         terms.monthly_rent = gi.monthly_rent
 
     by_index = {c.index: c for c in clauses}
+    notes_by_clause: dict[int, list[NoteOut]] = {
+        c.index: [
+            NoteOut(phrase=n.phrase, why=n.why, span=(n.start, n.end))
+            for n in find_vague(c.text, c.index)
+        ] if c.kind == "clause" else []
+        for c in clauses
+    }
+
     rule_flags = rules.run_all(terms, g.status)
     for f in rule_flags:
         idx = sources.get(ENTRY_TERM.get(f.entry_ids[0], ""))
         if idx is None:
             idx = next((c.index for c in clauses if c.kind == "clause" and c.category == f.category), None)
         f.clause_index = idx
-    llm_flags, judge_review = judge_all(clauses, g.status, llm)
+
+    # Build and emit deterministic partial report before LLM judging starts
+    partial_flags: dict[int | None, list[FlagOut]] = {}
+    for f in rule_flags:
+        v = validate(Flag(f.label, f.entry_ids, f.message, None), g.status)
+        if not v.ok:
+            continue
+        clause = by_index.get(f.clause_index)
+        ex = explain(f, clause.text if clause else None, None)
+        partial_flags.setdefault(f.clause_index, []).append(FlagOut(
+            label=f.label, label_text=LABEL_TEXT[f.label], severity=SEVERITY[f.label], source=f.source,
+            message=f.message, citations=[citation(e) for e in f.entry_ids],
+            explanation=Explanation(**ex.__dict__), evidence=f.evidence, span=f.span, doc_span=None,
+        ))
+    if on_partial:
+        partial_clauses = _build_clauses(clauses, partial_flags, notes_by_clause, masked, review)
+        partial_rep = Report(
+            created_at=now(), language="en",
+            gate=GateOut(status=g.status.value, text=GATE_TEXT[g.status.value], reasons=g.reasons),
+            summary=_summary_for(partial_clauses), key_facts=_key_facts_for(terms),
+            clauses=partial_clauses, agreement_flags=partial_flags.get(None, []),
+            problems=list(problems), analysed_on_translation=on_translation,
+            partial=True, masking_counts=dict(masked.counts),
+            model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?")},
+        )
+        if answers.area == "other":
+            partial_rep.scope_note = SCOPE_NOTE
+        on_partial(partial_rep)
+
+    def _on_judge_clause(_clause: Clause) -> None:
+        nonlocal done
+        done += 1
+        report_progress("checking_law", done, total)
+
+    llm_flags, judge_review = judge_all(clauses, g.status, llm, on_clause=_on_judge_clause)
     review |= set(judge_review)
 
     ruled = {(f.clause_index, e) for f in rule_flags for e in f.entry_ids}
     llm_flags = [f for f in llm_flags if not any((f.clause_index, e) in ruled for e in f.entry_ids)]
 
-    flags_by_clause: dict[int | None, list[FlagOut]] = {}
+    valid_flags: list[Flag] = []
     dropped = 0
     for f in rule_flags + llm_flags:
         v = validate(Flag(f.label, f.entry_ids, f.message, f.category if f.source == "llm" else None), g.status)
@@ -105,6 +263,12 @@ def analyse(text: str, answers: Answers, llm, translator=None, language: str = "
             dropped += 1
             log.warning("dropped flag %s %s: %s", f.label, f.entry_ids, v.errors)
             continue
+        valid_flags.append(f)
+
+    total += len(valid_flags) + (1 if language != "en" else 0)
+    flags_by_clause: dict[int | None, list[FlagOut]] = {}
+    for f in valid_flags:
+        check_stop()
         clause = by_index.get(f.clause_index)
         ex = explain(f, clause.text if clause else None, llm if f.source == "llm" else None)
         doc_span = None
@@ -114,36 +278,16 @@ def analyse(text: str, answers: Answers, llm, translator=None, language: str = "
             label=f.label, label_text=LABEL_TEXT[f.label], severity=SEVERITY[f.label], source=f.source,
             message=f.message, citations=[citation(e) for e in f.entry_ids],
             explanation=Explanation(**ex.__dict__), evidence=f.evidence, span=f.span, doc_span=doc_span))
+        done += 1
+        report_progress("checking_law", done, total)
 
-    out_clauses = []
-    for c in clauses:
-        fl = sorted(flags_by_clause.get(c.index, []), key=lambda x: -x.severity)
-        notes = [NoteOut(phrase=n.phrase, why=n.why, span=(n.start, n.end))
-                 for n in find_vague(c.text, c.index)] if c.kind == "clause" else []
-        out_clauses.append(ClauseOut(index=c.index, number=c.number, kind=c.kind, category=c.category,
-                                     text=c.text, original_text=c.original_text,
-                                     source_language=c.source_language,
-                                     start=masked.to_original(c.start), end=masked.to_original(c.end),
-                                     status=status_for(fl, notes), flags=fl, notes=notes,
-                                     needs_manual_review=c.index in review))
+    out_clauses = _build_clauses(clauses, flags_by_clause, notes_by_clause, masked, review)
     if review:
         problems.append(f"{len(review)} clause(s) could not be checked automatically; read them yourself.")
 
-    body = [c for c in out_clauses if c.kind == "clause"]
-    summary = Summary(attention=sum(c.status == "attention" for c in body),
-                      noting=sum(c.status == "noting" for c in body),
-                      standard=sum(c.status in ("standard", "note") for c in body),
-                      notes=sum(len(c.notes) for c in body))
-    months = round(terms.deposit / terms.monthly_rent, 1) if terms.deposit and terms.monthly_rent else None
-    kf = KeyFacts(monthly_rent=terms.monthly_rent, deposit=terms.deposit, deposit_months=months,
-                  start_date=terms.start_date, end_date=terms.end_date, term_months=terms.term_months,
-                  lock_in_months=terms.lock_in_months, tenant_notice_days=terms.tenant_notice_days,
-                  landlord_notice_days=terms.landlord_notice_days, escalation_pct=terms.escalation_pct,
-                  renewal=terms.renewal, renewal_notice_days=terms.renewal_notice_days,
-                  late_fee_annual_pct=terms.late_fee_annual_pct, brokerage=terms.brokerage)
     report = Report(created_at=now(), language="en",
                     gate=GateOut(status=g.status.value, text=GATE_TEXT[g.status.value], reasons=g.reasons),
-                    summary=summary, key_facts=kf, clauses=out_clauses,
+                    summary=_summary_for(out_clauses), key_facts=_key_facts_for(terms), clauses=out_clauses,
                     agreement_flags=flags_by_clause.get(None, []), problems=problems,
                     analysed_on_translation=on_translation,
                     masking_counts=dict(masked.counts),
@@ -157,15 +301,17 @@ def analyse(text: str, answers: Answers, llm, translator=None, language: str = "
         report.cloud_provider_used = True
         report.problems.append("Notice: text left this laptop (masked) because a cloud provider was used.")
     if language != "en":
-        stage("translating")
+        check_stop()
+        report_progress("translating", done, total)
         name = get_language(language).english_name
         if translator is None:
             report.problems.append(f"{name} translation is not set up, so the report is in English.")
         else:
             report = translator.translate_report(report, language)
+        done += 1
     report.seconds = round(time.monotonic() - t0, 1)
-    stage("done")
+    report_progress("done", total, total)
     return report
 
 
-__all__ = ["Answers", "analyse", "STAGES", "Clause", "GateStatus"]
+__all__ = ["STAGES", "Answers", "Clause", "GateStatus", "analyse"]
