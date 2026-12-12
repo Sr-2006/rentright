@@ -278,7 +278,7 @@ def err(
     error_obj: dict[str, str] = {"code": code, "message": message}
     if field:
         error_obj["field"] = field
-    return JSONResponse({"error": error_obj, "error_message": message}, status_code=status, headers=headers)
+    return JSONResponse({"error": error_obj}, status_code=status, headers=headers)
 
 
 def _validation_err(exc: ValidationError, status: int = 422) -> JSONResponse:
@@ -834,6 +834,16 @@ def create_app(llm=None, translator=None) -> Starlette:
     async def health(request: Request):
         return JSONResponse(await run_in_threadpool(_health_sync))
 
+    async def demo_sample(request: Request):
+        sample_p = ROOT / "tests" / "fixtures" / "sample_agreement.txt"
+        text = sample_p.read_text(encoding="utf-8") if sample_p.exists() else (
+            "SYNTHETIC TEST AGREEMENT - not a real agreement.\n\n"
+            "1. The tenancy shall be for a period of 11 months commencing from 1st June 2026.\n\n"
+            "2. The Lessee shall pay a monthly rent of Rs. 25,000/- per month.\n\n"
+            "3. The Lessee has paid a security deposit of Rs. 2,50,000/-."
+        )
+        return JSONResponse({"text": text, "synthetic": True, "area": "bengaluru", "year": "2019", "use": "residential"})
+
     async def _http_exception_handler(request: Request, exc: StarletteHTTPException):
         return err(exc.status_code, str(exc.detail or "Request error."), code="http_error")
 
@@ -855,6 +865,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/myths", myths_list),
         Route("/api/myths/check", myths_check, methods=["POST"]),
         Route("/api/ask", ask_route, methods=["POST"]),
+        Route("/api/demo", demo_sample),
         Route("/api/health", health),
     ]
     if WEB.exists():

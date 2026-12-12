@@ -8,9 +8,97 @@ const LANGS = { en: "English", kn: "ಕನ್ನಡ", hi: "हिंदी", te:
 const CLAUSE_NUMBER = /^\s*[\d०-९௦-௯౦-౯೦-೯൦-൯]{1,2}\s*[.)]\s*/;
 const LOCALES = { en: "en-IN", kn: "kn-IN", hi: "hi-IN", te: "te-IN", ta: "ta-IN", ml: "ml-IN" };
 const STAGES = ["reading_pages", "finding_clauses", "checking_law", "translating"];
-const state = { lang: "en", strings: {}, pages: [], job: null, data: null, filter: "attention" };
+const SESSION_KEY = "rr-session";
+const IDB_NAME = "rentright-db";
+const IDB_STORE = "pages";
+const TTL_MS = 24 * 3600 * 1000;
+const state = {
+  lang: "en", strings: {}, pages: [], job: null, data: null,
+  filter: "attention", activeTab: "photos", screen: "start", healthTimer: null,
+};
 
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error("no indexedDB"));
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(IDB_STORE)) req.result.createObjectStore(IDB_STORE); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSavePages(pages) {
+  try {
+    const db = await openIDB();
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    const items = pages.map(p => ({
+      name: p.name || (p.file && p.file.name) || "page.jpg",
+      origBlob: p.file,
+      uploadBlob: p.uploadBlob || p.file,
+      quality: p.quality || "sharp",
+      isImage: !!p.isImage,
+    }));
+    tx.objectStore(IDB_STORE).put({ savedAt: Date.now(), items }, "current");
+  } catch (e) { /* ignore storage restrictions */ }
+}
+
+async function idbLoadPages() {
+  try {
+    const db = await openIDB();
+    return await new Promise(resolve => {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get("current");
+      req.onsuccess = () => {
+        const rec = req.result;
+        if (!rec || (Date.now() - rec.savedAt > TTL_MS)) { idbClearPages(); resolve([]); return; }
+        resolve(rec.items || []);
+      };
+      req.onerror = () => resolve([]);
+    });
+  } catch (e) { return []; }
+}
+
+async function idbClearPages() {
+  try {
+    const db = await openIDB();
+    db.transaction(IDB_STORE, "readwrite").objectStore(IDB_STORE).delete("current");
+  } catch (e) { /* ignore */ }
+}
+
+function saveSession() {
+  try {
+    const q = $("#questions");
+    const payload = {
+      savedAt: Date.now(),
+      job: state.job,
+      screen: state.screen,
+      activeTab: state.activeTab,
+      text: $("#text") ? $("#text").value : "",
+      rent: q ? q.rent.value : "",
+      age: q ? q.age.value : "unknown",
+      exact_year: $("#exact-year") ? $("#exact-year").value : "",
+      area: q ? q.area.value : "bengaluru",
+      use: q ? q.use.value : "residential",
+    };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(payload));
+  } catch (e) { /* ignore */ }
+}
+
+function loadSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s.savedAt || (Date.now() - s.savedAt > TTL_MS)) { sessionStorage.removeItem(SESSION_KEY); return null; }
+    return s;
+  } catch (e) { return null; }
+}
+
+function clearSession() {
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+}
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -40,55 +128,222 @@ async function loadLang(lang) {
   $("#lang-select").value = lang;
   store("rr-lang", lang);
   renderStages();
-  if (state.data) await fetchReport();
+  updatePasteCount();
+  updateAreaHint();
+  renderThumbs();
+  if (state.healthData) renderPreflight(state.healthData);
+  if (state.data) {
+    const spin = $("#translating-status");
+    if (spin) spin.hidden = false;
+    try { await fetchReport(); } finally { if (spin) spin.hidden = true; }
+  }
 }
 
 function show(id) {
+  state.screen = id;
   $$(".screen").forEach(s => { s.hidden = s.id !== id; });
   window.scrollTo(0, 0);
+  saveSession();
 }
 
-/* ---------- pages ---------- */
-function addFiles(list) {
-  for (const f of list) state.pages.push({ file: f, url: f.type.startsWith("image/") ? URL.createObjectURL(f) : null });
+function selectTab(tab) {
+  state.activeTab = tab;
+  $$("#input-tabs [data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  ["photos", "files", "paste"].forEach(p => {
+    const elPanel = $(`#panel-${p}`);
+    if (elPanel) elPanel.hidden = p !== tab;
+  });
+  saveSession();
+}
+
+function updatePasteCount() {
+  const pc = $("#paste-count");
+  const ta = $("#text");
+  if (pc && ta) pc.textContent = t("char_count", { n: ta.value.length });
+  const clr = $("#clear-device");
+  if (clr && ta) clr.hidden = !(state.pages.length || ta.value.trim().length);
+}
+
+function updateAreaHint() {
+  const sel = $("select[name=area]");
+  const hint = $("#area-hint");
+  if (sel && hint) hint.textContent = t(`area_hint_${sel.value}`);
+}
+
+function renderPreflight(h) {
+  state.healthData = h;
+  const pf = $("#preflight");
+  if (!pf || !h) return;
+  const items = [];
+  if (h.llm && h.llm.ok) {
+    items.push(el("div", { class: "pf-item ok", text: t("preflight_model_ok", { name: h.llm.model || "local" }) }));
+  } else {
+    const msg = (h.llm && h.llm.message) || "";
+    const txt = msg.includes("ollama pull") ? t("preflight_model_missing", { name: (h.llm && h.llm.model) || "qwen2.5:3b" }) : t("preflight_model_down");
+    items.push(el("div", { class: "pf-item warn", text: txt }));
+  }
+  if (h.ocr && h.ocr.ok) {
+    items.push(el("div", { class: "pf-item ok", text: t("preflight_ocr_ok") }));
+  } else {
+    items.push(el("div", { class: "pf-item warn", text: t("preflight_ocr_missing", { lang: LANGS[state.lang] || state.lang, pack: state.lang === "en" ? "eng" : "kan/hin" }) }));
+  }
+  if (h.translator && !h.translator.ok) {
+    items.push(el("div", { class: "pf-item warn", text: t("preflight_tr_missing") }));
+  }
+  pf.replaceChildren(...items);
+}
+
+async function checkHealth() {
+  if (state.screen && state.screen !== "start") return;
+  try {
+    const res = await fetch("api/health");
+    if (res.ok) renderPreflight(await res.json());
+  } catch (e) { /* offline / server restarting */ }
+}
+
+/* ---------- pages & photo quality ---------- */
+async function processImageFile(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    const aw = Math.min(256, img.naturalWidth || 256);
+    const ah = Math.max(8, Math.round((img.naturalHeight || 256) * (aw / (img.naturalWidth || 256))));
+    const cSmall = document.createElement("canvas");
+    cSmall.width = aw; cSmall.height = ah;
+    const ctxSmall = cSmall.getContext("2d");
+    ctxSmall.drawImage(img, 0, 0, aw, ah);
+    const data = ctxSmall.getImageData(0, 0, aw, ah).data;
+    const gray = new Float32Array(aw * ah);
+    let lumaSum = 0;
+    for (let i = 0; i < gray.length; i++) {
+      const g = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+      gray[i] = g;
+      lumaSum += g;
+    }
+    const meanLuma = lumaSum / Math.max(1, gray.length);
+    let lapSum = 0, lapSq = 0, cnt = 0;
+    for (let y = 1; y < ah - 1; y++) {
+      for (let x = 1; x < aw - 1; x++) {
+        const idx = y * aw + x;
+        const lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - aw] - gray[idx + aw];
+        lapSum += lap;
+        lapSq += lap * lap;
+        cnt++;
+      }
+    }
+    const lapMean = cnt ? lapSum / cnt : 0;
+    const lapVar = cnt ? (lapSq / cnt - lapMean * lapMean) : 0;
+    const quality = meanLuma < 45 ? "dark" : lapVar < 25 ? "blurry" : "sharp";
+
+    const maxEdge = 2500;
+    const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const dw = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+    const dh = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+    const cOut = document.createElement("canvas");
+    cOut.width = dw; cOut.height = dh;
+    cOut.getContext("2d").drawImage(img, 0, 0, dw, dh);
+    const uploadBlob = await new Promise(res => cOut.toBlob(b => res(b || file), "image/jpeg", 0.85));
+    return { file, uploadBlob, url, name: file.name, isImage: true, quality };
+  } catch (e) {
+    return { file, uploadBlob: file, url, name: file.name, isImage: true, quality: "sharp" };
+  }
+}
+
+async function addFiles(list, replaceIdx = null) {
+  const files = Array.from(list || []);
+  const entries = [];
+  for (const f of files) {
+    if (f.type && f.type.startsWith("image/")) {
+      entries.push(await processImageFile(f));
+    } else {
+      entries.push({ file: f, uploadBlob: f, url: null, name: f.name, isImage: false, quality: null });
+    }
+  }
+  if (replaceIdx !== null && entries.length) {
+    const old = state.pages[replaceIdx];
+    if (old && old.url) URL.revokeObjectURL(old.url);
+    state.pages.splice(replaceIdx, 1, ...entries);
+  } else {
+    state.pages.push(...entries);
+  }
   renderThumbs();
+  await idbSavePages(state.pages);
 }
 
 function renderThumbs() {
   const ol = $("#thumbs");
+  if (!ol) return;
   ol.replaceChildren(...state.pages.map((p, i) => el("li", {},
-    p.url ? el("img", { src: p.url, alt: t("page", { n: i + 1 }) }) : el("div", { class: "pdf", text: "PDF" }),
+    p.url ? el("img", { src: p.url, alt: t("page", { n: i + 1 }) }) : el("div", { class: "pdf", text: (p.name || "FILE").split(".").pop().toUpperCase().slice(0, 4) }),
     el("div", { class: "num", text: t("page", { n: i + 1 }) }),
+    p.quality ? el("div", { class: `quality-badge ${p.quality === "sharp" ? "ok" : "warn"}`, text: t(`badge_${p.quality}`) }) : null,
+    p.quality && p.quality !== "sharp" ? el("button", {
+      type: "button", class: "btn retake-btn", text: t("retake"), onclick: () => {
+        const inp = el("input", { type: "file", accept: "image/*", capture: "environment" });
+        inp.addEventListener("change", () => { if (inp.files.length) addFiles(inp.files, i); });
+        inp.click();
+      },
+    }) : null,
     el("div", { class: "tools" },
       el("button", { type: "button", "aria-label": t("move_up"), text: "↑", disabled: i === 0, onclick: () => move(i, -1) }),
       el("button", { type: "button", "aria-label": t("move_down"), text: "↓", disabled: i === state.pages.length - 1, onclick: () => move(i, 1) }),
-      el("button", { type: "button", "aria-label": t("remove"), text: "✕", onclick: () => { state.pages.splice(i, 1); renderThumbs(); } })))));
+      el("button", { type: "button", "aria-label": t("remove"), text: "✕", onclick: () => { if (p.url) URL.revokeObjectURL(p.url); state.pages.splice(i, 1); renderThumbs(); idbSavePages(state.pages); } })))));
   const c = $("#page-count");
-  c.hidden = !state.pages.length;
-  c.textContent = t("pages_added", { n: state.pages.length });
+  if (c) {
+    c.hidden = !state.pages.length;
+    c.textContent = t("pages_added", { n: state.pages.length });
+  }
+  const clr = $("#clear-device");
+  if (clr && $("#text")) clr.hidden = !(state.pages.length || $("#text").value.trim().length);
 }
 
 function move(i, d) {
   const p = state.pages;
   [p[i], p[i + d]] = [p[i + d], p[i]];
   renderThumbs();
+  idbSavePages(state.pages);
+}
+
+function clearFieldErrors() {
+  $$("[data-field-error]").forEach(n => { n.textContent = ""; n.hidden = true; });
+  const fe = $("#form-error");
+  if (fe) { fe.textContent = ""; fe.hidden = true; }
+}
+
+function showFieldError(field, msg) {
+  const target = field ? $(`[data-field-error="${field}"]`) : null;
+  if (target) { target.textContent = msg; target.hidden = false; return; }
+  const fe = $("#form-error");
+  if (fe) { fe.textContent = msg; fe.hidden = false; }
 }
 
 /* ---------- submit and progress ---------- */
-async function submit(ev) {
-  ev.preventDefault();
-  const err = $("#form-error");
+async function submitCore(formEl) {
+  clearFieldErrors();
   const text = $("#text").value.trim();
-  if (!state.pages.length && !text) { err.textContent = t("need_input"); err.hidden = false; return; }
-  err.hidden = true;
-  const f = new FormData(ev.target);
-  const year = new Date().getFullYear();
+  if (!state.pages.length && !text) { showFieldError(null, t("need_input")); return; }
+  const f = new FormData(formEl || $("#questions"));
+  const yearNow = new Date().getFullYear();
   const age = f.get("age");
+  let yearVal = "";
+  if (age === "new") yearVal = String(yearNow - 5);
+  else if (age === "old") yearVal = String(yearNow - 20);
+  else if (age === "exact") yearVal = String(f.get("exact_year") || "").trim();
+
   const body = new FormData();
-  state.pages.forEach(p => body.append("files", p.file, p.file.name));
+  state.pages.forEach(p => {
+    const blob = p.uploadBlob || p.file;
+    const fname = p.name || (p.file && p.file.name) || "page.jpg";
+    body.append("files", blob, fname);
+  });
   if (text && !state.pages.length) body.append("text", text);
   body.append("rent", (f.get("rent") || "").replace(/[^0-9]/g, ""));
-  body.append("year", age === "new" ? year - 5 : age === "old" ? year - 20 : "");
+  body.append("year", yearVal);
   body.append("area", f.get("area"));
   body.append("use", f.get("use"));
   body.append("language", state.lang);
@@ -97,10 +352,27 @@ async function submit(ev) {
     res = await fetch("api/analyze", { method: "POST", body });
   } catch (e) { return fail(e.message); }
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) { err.textContent = (j.error && j.error.message) || j.error_message || j.error || `Error ${res.status}`; err.hidden = false; return; }
+  if (!res.ok) {
+    const errObj = j.error || {};
+    const msg = errObj.message || `Error ${res.status}`;
+    if (res.status === 422 && errObj.field) {
+      showFieldError(errObj.field, msg);
+      show("start");
+      return;
+    }
+    if (state.pages.length && res.status >= 500) return fail(msg);
+    showFieldError(errObj.field, msg);
+    return;
+  }
   state.job = j.job_id;
+  saveSession();
   show("progress");
   poll();
+}
+
+async function submit(ev) {
+  ev.preventDefault();
+  await submitCore(ev.target);
 }
 
 function renderStages(current = null, done = false) {
@@ -141,6 +413,8 @@ function fmtDate(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString(LO
 
 function renderReport() {
   const r = state.data.report;
+  const rdn = $("#report-demo-note");
+  if (rdn) rdn.hidden = !state.isDemo;
   const db = $("#degraded-banner");
   if (db) {
     db.hidden = !r.degraded_banner;
@@ -423,16 +697,39 @@ async function ask(ev) {
 }
 
 async function del() {
-  await fetch(`api/reports/${state.job}`, { method: "DELETE" });
+  if (state.job) await fetch(`api/reports/${state.job}`, { method: "DELETE" });
   alert(t("deleted"));
-  restart();
+  await clearAllLocal();
+}
+
+async function clearAllLocal() {
+  state.pages.forEach(p => p.url && URL.revokeObjectURL(p.url));
+  Object.assign(state, { pages: [], job: null, data: null, filter: "attention", isDemo: false });
+  $("#text").value = ""; $("#questions").reset(); $("#answer").hidden = true;
+  if ($("#exact-year")) $("#exact-year").hidden = true;
+  if ($("#demo-badge")) $("#demo-badge").hidden = true;
+  clearFieldErrors();
+  clearSession();
+  await idbClearPages();
+  renderThumbs();
+  updatePasteCount();
+  updateAreaHint();
+  show("start");
 }
 
 function restart() {
   state.pages.forEach(p => p.url && URL.revokeObjectURL(p.url));
-  Object.assign(state, { pages: [], job: null, data: null, filter: "attention" });
+  Object.assign(state, { pages: [], job: null, data: null, filter: "attention", isDemo: false });
   $("#text").value = ""; $("#questions").reset(); $("#answer").hidden = true;
-  renderThumbs(); show("start");
+  if ($("#exact-year")) $("#exact-year").hidden = true;
+  if ($("#demo-badge")) $("#demo-badge").hidden = true;
+  clearFieldErrors();
+  clearSession();
+  idbClearPages();
+  renderThumbs();
+  updatePasteCount();
+  updateAreaHint();
+  show("start");
 }
 
 async function loadMythChips() {
@@ -483,11 +780,74 @@ async function checkMyth(ev) {
   renderMythResult(d, box);
 }
 
+async function runDemoSample() {
+  const res = await fetch("api/demo").catch(() => null);
+  if (!res || !res.ok) return;
+  const d = await res.json().catch(() => null);
+  if (!d || !d.text) return;
+  state.isDemo = true;
+  state.pages.forEach(p => p.url && URL.revokeObjectURL(p.url));
+  state.pages = [];
+  renderThumbs();
+  selectTab("paste");
+  $("#text").value = d.text;
+  updatePasteCount();
+  if ($("#demo-badge")) $("#demo-badge").hidden = false;
+  $("select[name=area]").value = d.area || "bengaluru";
+  const rExact = $("input[name=age][value=exact]");
+  if (rExact && $("#exact-year")) {
+    rExact.checked = true;
+    $("#exact-year").hidden = false;
+    $("#exact-year").value = String(d.year || "2019");
+  }
+  updateAreaHint();
+  await submitCore($("#questions"));
+}
+
 /* ---------- wiring ---------- */
 document.addEventListener("DOMContentLoaded", async () => {
   $("#lang-select").addEventListener("change", e => { loadLang(e.target.value); loadMythChips(); });
+  $$("#input-tabs [data-tab]").forEach(b => b.addEventListener("click", () => selectTab(b.dataset.tab)));
   $("#camera").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
   $("#files").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+  const ab = $("#add-block");
+  if (ab) {
+    ab.addEventListener("dragover", e => { e.preventDefault(); ab.classList.add("drop-active"); });
+    ab.addEventListener("dragleave", () => ab.classList.remove("drop-active"));
+    ab.addEventListener("drop", e => {
+      e.preventDefault(); ab.classList.remove("drop-active");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+    });
+  }
+  if ($("#text")) $("#text").addEventListener("input", () => { updatePasteCount(); saveSession(); });
+  if ($("#paste-btn")) {
+    $("#paste-btn").addEventListener("click", async () => {
+      try {
+        const clip = await navigator.clipboard.readText();
+        if (clip) { $("#text").value = clip; updatePasteCount(); saveSession(); }
+      } catch (e) { /* clipboard permission denied */ }
+    });
+  }
+  if ($("#demo-btn")) $("#demo-btn").addEventListener("click", runDemoSample);
+  if ($("#clear-device")) $("#clear-device").addEventListener("click", clearAllLocal);
+  if ($("#retry-same")) $("#retry-same").addEventListener("click", () => submitCore($("#questions")));
+  $$("input[name=age]").forEach(r => r.addEventListener("change", () => {
+    const ey = $("#exact-year");
+    if (ey) ey.hidden = !($("input[name=age][value=exact]") && $("input[name=age][value=exact]").checked);
+    saveSession();
+  }));
+  const rentInput = $("input[name=rent]");
+  if (rentInput) {
+    rentInput.addEventListener("blur", () => {
+      const digits = rentInput.value.replace(/[^0-9]/g, "");
+      if (digits) rentInput.value = "₹" + Number(digits).toLocaleString("en-IN");
+      saveSession();
+    });
+    rentInput.addEventListener("focus", () => { rentInput.value = rentInput.value.replace(/[^0-9]/g, ""); });
+    rentInput.addEventListener("input", saveSession);
+  }
+  if ($("select[name=area]")) $("select[name=area]").addEventListener("change", () => { updateAreaHint(); saveSession(); });
+  $$("input[name=use]").forEach(r => r.addEventListener("change", saveSession));
   $("#questions").addEventListener("submit", submit);
   $$("[data-filter]").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.filter; renderClauses(); $("#clauses").scrollIntoView({ block: "start" }); }));
   $$("[data-action=restart]").forEach(b => b.addEventListener("click", restart));
@@ -495,7 +855,46 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#ask").addEventListener("submit", ask);
   if ($("#myth-form")) $("#myth-form").addEventListener("submit", checkMyth);
   $("#delete").addEventListener("click", del);
+
   const browser = (navigator.language || "en").slice(0, 2);
   await loadLang(store("rr-lang") || (LANGS[browser] ? browser : "en"));
+
+  // Restore stored pages & session answers
+  const savedPages = await idbLoadPages();
+  if (savedPages.length) {
+    state.pages = savedPages.map(it => ({
+      file: it.origBlob,
+      uploadBlob: it.uploadBlob || it.origBlob,
+      url: it.isImage ? URL.createObjectURL(it.uploadBlob || it.origBlob) : null,
+      name: it.name,
+      isImage: it.isImage,
+      quality: it.quality,
+    }));
+    renderThumbs();
+  }
+  const sess = loadSession();
+  if (sess) {
+    if (sess.text && $("#text")) $("#text").value = sess.text;
+    if (sess.rent && $("input[name=rent]")) $("input[name=rent]").value = sess.rent;
+    if (sess.age) {
+      const r = $(`input[name=age][value="${sess.age}"]`);
+      if (r) r.checked = true;
+      if ($("#exact-year")) { $("#exact-year").hidden = sess.age !== "exact"; $("#exact-year").value = sess.exact_year || ""; }
+    }
+    if (sess.area && $("select[name=area]")) $("select[name=area]").value = sess.area;
+    if (sess.use) { const ru = $(`input[name=use][value="${sess.use}"]`); if (ru) ru.checked = true; }
+    selectTab(sess.activeTab || "photos");
+    updatePasteCount();
+    updateAreaHint();
+    if (sess.job && (sess.screen === "progress" || sess.screen === "report")) {
+      state.job = sess.job;
+      show("progress");
+      poll();
+    }
+  } else {
+    selectTab("photos");
+  }
   loadMythChips();
+  await checkHealth();
+  state.healthTimer = setInterval(checkHealth, 15000);
 });

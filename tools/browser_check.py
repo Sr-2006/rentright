@@ -4,11 +4,12 @@ Run the server first:  LLM_PROVIDER=fake TRANSLATOR=fake python -m api.main
 Then:                  python tools/browser_check.py
 """
 import sys
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 LANGS = {"en": "English", "kn": "ಕನ್ನಡ", "hi": "हिंदी", "te": "తెలుగు", "ta": "தமிழ்", "ml": "മലയാളം"}
-SAMPLE = open("tests/fixtures/sample_agreement.txt", encoding="utf-8").read()
+SAMPLE = Path("tests/fixtures/sample_agreement.txt").read_text(encoding="utf-8")
 
 
 def main() -> int:
@@ -27,7 +28,7 @@ def main() -> int:
         print(f"picker: {len(opts)} languages - {', '.join(t for _, t in opts)}")
 
         # Run one analysis, then switch the report through every language.
-        page.click("summary[data-t=paste_tab]")
+        page.click("[data-tab=paste]")
         page.fill("#text", SAMPLE)
         page.select_option("select[name=area]", "bengaluru")
         page.check("input[name=age][value=new]")

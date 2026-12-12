@@ -16,6 +16,7 @@
     <span data-t="app_name">RentRight</span>
   </div>
   <div class="lang">
+    <span id="translating-status" class="translating-pill" role="status" hidden data-t="translating_msg"></span>
     <label class="sr-only" for="lang-select" data-t="language">Language</label>
     <select id="lang-select">
       <option value="en" lang="en">English</option>
@@ -33,37 +34,60 @@
   <section id="start" class="screen">
     <p class="tagline" data-t="tagline"></p>
 
-    <div class="block">
+    <div id="preflight" class="block preflight" role="region" aria-live="polite"></div>
+
+    <div id="add-block" class="block">
       <h2 data-t="add_title"></h2>
-      <div class="add-buttons">
-        <label class="btn primary">
+      <div id="input-tabs" class="tabs" role="tablist">
+        <button type="button" role="tab" class="tab-btn" data-tab="photos" aria-selected="true" data-t="tab_photos"></button>
+        <button type="button" role="tab" class="tab-btn" data-tab="files" aria-selected="false" data-t="tab_files"></button>
+        <button type="button" role="tab" class="tab-btn" data-tab="paste" aria-selected="false" data-t="tab_paste"></button>
+      </div>
+      <div id="panel-photos" role="tabpanel" class="tab-panel">
+        <label class="btn primary wide">
           <input id="camera" type="file" accept="image/*" capture="environment" multiple hidden>
           <span data-t="take_photos"></span>
         </label>
-        <label class="btn">
-          <input id="files" type="file" accept="image/*,application/pdf" multiple hidden>
+      </div>
+      <div id="panel-files" role="tabpanel" class="tab-panel dropzone" hidden>
+        <label class="btn wide">
+          <input id="files" type="file" accept="image/*,application/pdf,.docx,.txt,.tif,.tiff,.heic,.heif" multiple hidden>
           <span data-t="choose_files"></span>
         </label>
+        <p class="muted" data-t="drop_hint"></p>
+      </div>
+      <div id="panel-paste" role="tabpanel" class="tab-panel" hidden>
+        <div class="paste-tools">
+          <button type="button" id="paste-btn" class="btn" data-t="paste_clipboard"></button>
+          <span id="paste-count" class="muted"></span>
+        </div>
+        <textarea id="text" rows="8" data-tp="paste_placeholder"></textarea>
       </div>
       <p id="page-count" class="muted" hidden></p>
       <ol id="thumbs" class="thumbs"></ol>
-      <details id="paste">
-        <summary data-t="paste_tab"></summary>
-        <textarea id="text" rows="8" data-tp="paste_placeholder"></textarea>
-      </details>
+      <p id="demo-badge" class="muted" hidden data-t="demo_synthetic_note"></p>
+      <div class="start-actions">
+        <button type="button" id="demo-btn" class="btn" data-t="demo_btn"></button>
+        <button type="button" id="clear-device" class="btn" data-t="clear_device" hidden></button>
+      </div>
+      <span class="field-error error" data-field-error="files" hidden></span>
     </div>
 
     <form id="questions" class="block">
       <h2 data-t="questions_title"></h2>
       <p class="muted" data-t="questions_why"></p>
       <label class="field"><span data-t="q_rent"></span>
-        <input name="rent" inputmode="numeric" pattern="[0-9,]*" autocomplete="off">
+        <input name="rent" inputmode="numeric" autocomplete="off" placeholder="₹">
         <small data-t="q_rent_hint"></small>
+        <span class="field-error error" data-field-error="rent" hidden></span>
       </label>
       <fieldset class="field"><legend data-t="q_age"></legend>
         <label class="choice"><input type="radio" name="age" value="new"><span data-t="age_new"></span></label>
         <label class="choice"><input type="radio" name="age" value="old"><span data-t="age_old"></span></label>
+        <label class="choice"><input type="radio" name="age" value="exact"><span data-t="age_exact"></span></label>
+        <input id="exact-year" name="exact_year" type="number" min="1900" max="2100" data-tp="age_year_placeholder" hidden>
         <label class="choice"><input type="radio" name="age" value="unknown" checked><span data-t="age_unknown"></span></label>
+        <span class="field-error error" data-field-error="year" hidden></span>
       </fieldset>
       <label class="field"><span data-t="q_area"></span>
         <select name="area">
@@ -72,10 +96,13 @@
           <option value="city_municipal_council" data-t="area_city_municipal_council"></option>
           <option value="other" data-t="area_other"></option>
         </select>
+        <small id="area-hint"></small>
+        <span class="field-error error" data-field-error="area" hidden></span>
       </label>
       <fieldset class="field"><legend data-t="q_use"></legend>
         <label class="choice"><input type="radio" name="use" value="residential" checked><span data-t="use_residential"></span></label>
         <label class="choice"><input type="radio" name="use" value="commercial"><span data-t="use_commercial"></span></label>
+        <span class="field-error error" data-field-error="use" hidden></span>
       </fieldset>
       <p id="form-error" class="error" role="alert" hidden></p>
       <button type="submit" class="btn primary wide" data-t="check"></button>
@@ -102,12 +129,16 @@
   <section id="failed" class="screen" hidden>
     <h2 data-t="failed"></h2>
     <p id="fail-msg" class="error"></p>
-    <button type="button" class="btn primary" data-action="restart" data-t="try_again"></button>
+    <div class="actions">
+      <button type="button" id="retry-same" class="btn primary" data-t="retry_same_photos"></button>
+      <button type="button" class="btn" data-action="restart" data-t="try_again"></button>
+    </div>
   </section>
 
   <!-- Report -->
   <section id="report" class="screen" hidden>
     <div class="summary">
+      <p id="report-demo-note" class="muted" hidden data-t="demo_synthetic_note"></p>
       <p id="degraded-banner" class="warn" hidden></p>
       <h2 data-t="summary_title"></h2>
       <div class="counts">
