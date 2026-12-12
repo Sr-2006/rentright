@@ -1,5 +1,5 @@
 """The report a tenant sees, as Pydantic models (serialised to JSON for the API and web app)."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -178,6 +178,18 @@ class MythCard(BaseModel):
     review_required: bool = True
 
 
+class PriorityItem(BaseModel):
+    rank: int
+    title: str
+    label_text: str
+    severity: int
+    clause_index: int | None = None
+    number_involved: str = ""
+    money_at_stake: float | None = None
+    entry_id: str | None = None
+    kind: str = "flag"  # "flag" | "gap"
+
+
 class Summary(BaseModel):
     attention: int
     attention_pending: int = 0
@@ -205,6 +217,10 @@ class Report(BaseModel):
     money_note: str = MONEY_NOTE
     dates: list[DateEvent] = []
     myths: list[MythCard] = []
+    fact_sources: dict[str, int] = {}
+    edited_facts: list[dict] = []
+    priorities: list[PriorityItem] = []
+    en_clauses: list[dict] = []
     problems: list[str] = []
     analysed_on_translation: bool = False
     partial: bool = False
@@ -274,4 +290,65 @@ def build_which_law_card(gate_out: GateOut, rent_source: str, lawset=None) -> Wh
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def build_priorities(
+    clauses: list[ClauseOut],
+    agreement_flags: list[FlagOut],
+    gaps: list[GapOut] | None = None,
+    limit: int = 3,
+) -> list[PriorityItem]:
+    """Deterministically rank top items by severity desc, money at stake desc, clause index asc."""
+    ranked: list[tuple[tuple, PriorityItem]] = []
+    for c in clauses:
+        for f in c.flags:
+            eid = f.citations[0].id if f.citations else ""
+            stake = f.money_at_stake
+            num_str = f"₹{round(stake):,}" if stake else ""
+            key = (-f.severity, -(stake or 0.0), c.index, eid, f.message)
+            ranked.append((key, PriorityItem(
+                rank=0,
+                title=f.message,
+                label_text=f.label_text,
+                severity=f.severity,
+                clause_index=c.index,
+                number_involved=num_str,
+                money_at_stake=stake,
+                entry_id=eid or None,
+                kind="flag",
+            )))
+    for f in agreement_flags:
+        eid = f.citations[0].id if f.citations else ""
+        stake = f.money_at_stake
+        num_str = f"₹{round(stake):,}" if stake else ""
+        key = (-f.severity, -(stake or 0.0), 9999, eid, f.message)
+        ranked.append((key, PriorityItem(
+            rank=0,
+            title=f.message,
+            label_text=f.label_text,
+            severity=f.severity,
+            clause_index=None,
+            number_involved=num_str,
+            money_at_stake=stake,
+            entry_id=eid or None,
+            kind="flag",
+        )))
+    for idx, g in enumerate(gaps or []):
+        key = (0, 0.0, 10000 + idx, g.id, g.title)
+        ranked.append((key, PriorityItem(
+            rank=0,
+            title=g.title,
+            label_text=g.status_note or "Not addressed",
+            severity=0,
+            clause_index=None,
+            number_involved="",
+            money_at_stake=None,
+            entry_id=g.id,
+            kind="gap",
+        )))
+    ranked.sort(key=lambda pair: pair[0])
+    out: list[PriorityItem] = []
+    for rank_idx, (_, item) in enumerate(ranked[:limit], 1):
+        out.append(item.model_copy(update={"rank": rank_idx}))
+    return out

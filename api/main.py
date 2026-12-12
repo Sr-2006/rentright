@@ -33,7 +33,7 @@ from pipeline.llm import LLMError, LLMUnavailable, get_client
 from pipeline.llm.cache import CURRENT_JOB_ID, DiskCache
 from pipeline.llm.factory import strict_local_enabled
 from pipeline.report import LAW_TEXT_DIR, citation
-from pipeline.run import Answers, analyse
+from pipeline.run import Answers, analyse, recompute_report_facts
 from pipeline.runtime import JobCancelled, JobTimeout
 
 from .html_builder import esc, html_document, tag
@@ -202,6 +202,98 @@ class MythCheckRequest(BaseModel):
         return v
 
 
+class FactsEditRequest(BaseModel):
+    monthly_rent: float | None = None
+    deposit: float | None = None
+    term_months: int | None = None
+    lock_in_months: int | None = None
+    tenant_notice_days: int | None = None
+    landlord_notice_days: int | None = None
+    escalation_pct: float | None = None
+    start_date: str | None = None
+
+    @field_validator("monthly_rent", mode="before")
+    @classmethod
+    def _v_rent(cls, v):
+        if v is None or v == "":
+            return None
+        if isinstance(v, bool):
+            raise TypeError("Monthly rent must be a number.")
+        num = float(v)
+        if not (500 <= num <= 500_000):
+            raise ValueError("Monthly rent must be between 500 and 500,000.")
+        return num
+
+    @field_validator("deposit", mode="before")
+    @classmethod
+    def _v_deposit(cls, v):
+        if v is None or v == "":
+            return None
+        if isinstance(v, bool):
+            raise TypeError("Deposit must be a number.")
+        num = float(v)
+        if not (0 <= num <= 10_000_000):
+            raise ValueError("Deposit must be between 0 and 10,000,000.")
+        return num
+
+    @field_validator("term_months", mode="before")
+    @classmethod
+    def _v_term(cls, v):
+        if v is None or v == "":
+            return None
+        if isinstance(v, bool) or (isinstance(v, float) and not v.is_integer()):
+            raise TypeError("Term months must be a whole number.")
+        num = int(v)
+        if not (1 <= num <= 240):
+            raise ValueError("Term months must be between 1 and 240.")
+        return num
+
+    @field_validator("lock_in_months", mode="before")
+    @classmethod
+    def _v_lock_in(cls, v):
+        if v is None or v == "":
+            return None
+        if isinstance(v, bool):
+            raise TypeError("Lock-in months must be a whole number.")
+        num = int(v)
+        if not (0 <= num <= 120):
+            raise ValueError("Lock-in months must be between 0 and 120.")
+        return num
+
+    @field_validator("tenant_notice_days", "landlord_notice_days", mode="before")
+    @classmethod
+    def _v_notice(cls, v):
+        if v is None or v == "":
+            return None
+        if isinstance(v, bool):
+            raise TypeError("Notice days must be a whole number.")
+        num = int(v)
+        if not (0 <= num <= 365):
+            raise ValueError("Notice days must be between 0 and 365.")
+        return num
+
+    @field_validator("escalation_pct", mode="before")
+    @classmethod
+    def _v_esc(cls, v):
+        if v is None or v == "":
+            return None
+        if isinstance(v, bool):
+            raise TypeError("Escalation percentage must be a number.")
+        num = float(v)
+        if not (0 <= num <= 100):
+            raise ValueError("Escalation percentage must be between 0 and 100.")
+        return num
+
+    @field_validator("start_date")
+    @classmethod
+    def _v_start(cls, v):
+        if v is None or v == "":
+            return None
+        from datetime import date
+        date.fromisoformat(str(v).strip())
+        return str(v).strip()
+
+
 class State:
     def __init__(self, llm=None, translator=None):
         cache = getattr(llm, "cache", None) if llm is not None else None
@@ -344,12 +436,17 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
         job.updir = None
         if not text or len(text.strip()) < 40:
             raise ValueError("No readable agreement text was found. Try clearer photos or paste the text.")
+        meta_out: dict = {}
         report = analyse(
             text, answers, state.llm, state.translator, "en",
             on_progress=_on_progress, on_partial=_on_partial, should_stop=_should_stop,
+            state_out=meta_out,
         )
         if job.cancelled:
             raise JobCancelled("Check was cancelled.")
+        job.answers = answers
+        job.terms_data = meta_out.get("terms", {})
+        job.sources = meta_out.get("sources", {})
         if doc and doc.words:
             for c in report.clauses:
                 if c.original_text is None:
@@ -665,6 +762,36 @@ def create_app(llm=None, translator=None) -> Starlette:
             headers={"Content-Disposition": f'attachment; filename="rentright-{job.id}.ics"'},
         )
 
+    async def facts_edit(request: Request):
+        job = _done(request)
+        if isinstance(job, JSONResponse):
+            return job
+        try:
+            body = await request.json()
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
+            return err(400, "Invalid JSON request body.", code="invalid_json")
+        if not isinstance(body, dict):
+            return err(400, "Request body must be a JSON object.", code="invalid_json")
+        try:
+            req_data = FactsEditRequest.model_validate(body)
+        except ValidationError as exc:
+            return _validation_err(exc, status=422)
+        updates = {k: getattr(req_data, k) for k in body if k in FactsEditRequest.model_fields}
+        lang = _validated_lang(request.query_params.get("lang"), "en")
+        if isinstance(lang, JSONResponse):
+            return lang
+        if request.query_params.get("lang") is None:
+            lang = job.language if job.language in LANG_CODES else "en"
+        base_answers = job.answers if isinstance(job.answers, Answers) else Answers()
+        new_en, new_terms = recompute_report_facts(
+            job.report, job.terms_data, base_answers, updates, job.sources,
+        )
+        job.report = new_en
+        job.terms_data = new_terms
+        job.translated.clear()
+        rep = await _run_model(_report_sync, job, lang)
+        return JSONResponse({"report": rep.model_dump(mode="json")})
+
     async def law(request: Request):
         entry_id = request.path_params["entry_id"]
         if not re.fullmatch(r"[A-Za-z0-9-]+", entry_id):
@@ -860,6 +987,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/reports/{job_id}/share", share),
         Route("/api/reports/{job_id}/share.txt", share_text),
         Route("/api/reports/{job_id}/calendar.ics", calendar_ics),
+        Route("/api/reports/{job_id}/facts", facts_edit, methods=["POST"]),
         Route("/api/law/{entry_id}", law),
         Route("/api/coverage", coverage_route),
         Route("/api/myths", myths_list),
@@ -931,6 +1059,9 @@ def share_sheet(en, other=None, lang: str = "en") -> str:
     if heading:
         body_parts.append(tag("p", heading, class_="sub", lang=lang))
     body_parts.append(tag("p", facts, class_="sub"))
+    if getattr(en, "edited_facts", None):
+        ed_txt = "; ".join(f"{e['field']}: {e['new_value']} (edited by you)" for e in en.edited_facts)
+        body_parts.append(tag("p", f"Facts edited by you: {ed_txt}", class_="sub"))
     body_parts.append(tag("ol", "".join(rows) or tag("li", "No questions: nothing was flagged."), raw=True))
     footer_inner = esc(scope + (" " if scope else "") + en.disclaimer)
     if other:

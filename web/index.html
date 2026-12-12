@@ -153,6 +153,10 @@
 
   <!-- Report -->
   <section id="report" class="screen" hidden>
+    <div id="mt-banner" class="block mt-banner" role="region" hidden>
+      <span id="mt-banner-text" data-t="mt_banner"></span>
+      <button type="button" id="mt-dismiss" class="btn" data-t="dismiss_btn"></button>
+    </div>
     <div class="summary">
       <p id="report-demo-note" class="muted" hidden data-t="demo_synthetic_note"></p>
       <p id="degraded-banner" class="warn" hidden></p>
@@ -175,6 +179,16 @@
       <p id="n-notes" class="muted"></p>
       <p id="n-gaps" class="muted"></p>
       <ul id="problems" class="problems"></ul>
+    </div>
+
+    <div id="confirm-facts-card" class="block" hidden>
+      <h2 data-t="confirm_facts_title"></h2>
+      <div id="confirm-facts-list" class="confirm-list"></div>
+    </div>
+
+    <div id="priorities-block" class="block" hidden>
+      <h2 data-t="priorities_title"></h2>
+      <ol id="priorities-list" class="priorities-list"></ol>
     </div>
 
     <div id="gaps-block" class="block" hidden>
@@ -211,12 +225,20 @@
     </div>
 
     <div class="block">
-      <div class="clauses-head">
-        <h2 data-t="clauses"></h2>
-        <div class="filters" role="group">
-          <button type="button" data-filter="attention" data-t="filter_attention"></button>
-          <button type="button" data-filter="noting" data-t="filter_noting"></button>
-          <button type="button" data-filter="all" data-t="filter_all"></button>
+      <div class="clauses-nav">
+        <div class="clauses-head">
+          <h2 data-t="clauses"></h2>
+          <div class="filters" role="group">
+            <button type="button" data-filter="attention" data-t="filter_attention"></button>
+            <button type="button" data-filter="noting" data-t="filter_noting"></button>
+            <button type="button" data-filter="all" data-t="filter_all"></button>
+          </div>
+        </div>
+        <div class="clause-tools">
+          <input id="clause-search" type="search" autocomplete="off" data-tp="search_clauses_ph">
+          <button type="button" id="next-flagged" class="btn" data-t="next_flagged"></button>
+          <button type="button" id="expand-all" class="btn" data-t="expand_all"></button>
+          <button type="button" id="collapse-all" class="btn" data-t="collapse_all"></button>
         </div>
       </div>
       <ol id="clauses" class="clauses"></ol>
@@ -267,6 +289,14 @@
   <form method="dialog">
     <h3 id="legend-title" data-t="legend_title"></h3>
     <dl id="legend-body" class="facts"></dl>
+    <button class="btn" data-t="close"></button>
+  </form>
+</dialog>
+
+<dialog id="provenance-dlg" aria-labelledby="provenance-title">
+  <form method="dialog">
+    <h3 id="provenance-title" data-t="prov_title"></h3>
+    <p id="provenance-body"></p>
     <button class="btn" data-t="close"></button>
   </form>
 </dialog>

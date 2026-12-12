@@ -7,6 +7,7 @@ import logging
 import math
 import time
 from collections.abc import Callable
+from dataclasses import asdict
 
 from pydantic import BaseModel
 
@@ -25,7 +26,7 @@ from .judge import judge_all
 from .lawset import compute_lawset_version
 from .llm import LLMUnavailable
 from .masking import mask
-from .models import Flag, GateInput, GateStatus
+from .models import Flag, GateInput, GateStatus, Terms
 from .money import build_money_view, money_at_stake_for_flag
 from .myths import report_myth_cards
 from .offline_facts import extract_offline_facts
@@ -42,6 +43,7 @@ from .report import (
     NoteOut,
     Report,
     Summary,
+    build_priorities,
     build_which_law_card,
     citation,
     label_text_for,
@@ -135,13 +137,14 @@ def analyse(
     on_partial: Callable[[Report], None] | None = None,
     should_stop: Callable[[], str | None] | None = None,
     current_year: int | None = None,
+    state_out: dict | None = None,
 ) -> Report:
     t0 = time.monotonic()
     tok = STOP_CHECK.set(should_stop) if should_stop else None
     try:
         return _analyse_inner(
             t0, text, answers, llm, translator, language,
-            on_stage, on_progress, on_partial, current_year,
+            on_stage, on_progress, on_partial, current_year, state_out,
         )
     finally:
         if tok is not None:
@@ -159,6 +162,7 @@ def _analyse_inner(
     on_progress: Callable[[str, int, int], None] | None,
     on_partial: Callable[[Report], None] | None,
     current_year: int | None,
+    state_out: dict | None = None,
 ) -> Report:
     def report_progress(stage_name: str, done_val: int, total_val: int) -> None:
         if on_stage:
@@ -393,6 +397,12 @@ def _analyse_inner(
     if review:
         problems.append(f"{len(review)} clause(s) could not be checked automatically; read them yourself.")
 
+    if state_out is not None:
+        state_out["terms"] = asdict(terms)
+        state_out["sources"] = dict(sources)
+        state_out["answers"] = answers.model_dump()
+
+    priorities = build_priorities(out_clauses, flags_by_clause.get(None, []), gaps_res.shown)
     mode = "degraded" if degraded_reasons else "full"
     report = Report(created_at=now(), language="en",
                     mode=mode,
@@ -405,6 +415,8 @@ def _analyse_inner(
                     money=money_view.lines, money_note=money_view.note,
                     dates=date_events,
                     myths=myth_cards,
+                    fact_sources=dict(sources),
+                    priorities=priorities,
                     problems=problems,
                     analysed_on_translation=on_translation,
                     masking_counts=dict(masked.counts),
@@ -432,4 +444,143 @@ def _analyse_inner(
     return report
 
 
-__all__ = ["STAGES", "Answers", "Clause", "GateStatus", "analyse"]
+def recompute_report_facts(
+    base_report: Report,
+    terms_data: dict,
+    answers: Answers,
+    updates: dict,
+    sources: dict[str, int] | None = None,
+    current_year: int | None = None,
+) -> tuple[Report, dict]:
+    """Re-run ONLY deterministic stages after tenant edits facts (zero LLM calls)."""
+    import copy
+    from datetime import date, timedelta
+
+    from .dates import add_months_clamped
+
+    rep = copy.deepcopy(base_report)
+    td = dict(terms_data or {})
+    src = dict(sources or rep.fact_sources or {})
+    edited = list(rep.edited_facts)
+
+    for field_name, new_val in updates.items():
+        old_val = td.get(field_name)
+        if old_val != new_val:
+            td[field_name] = new_val
+            edited = [e for e in edited if e.get("field") != field_name]
+            edited.append({"field": field_name, "old_value": old_val, "new_value": new_val})
+
+    if ("start_date" in updates or "term_months" in updates) and td.get("start_date") and td.get("term_months"):
+        sd = date.fromisoformat(td["start_date"])
+        td["end_date"] = (add_months_clamped(sd, int(td["term_months"])) - timedelta(days=1)).isoformat()
+
+    terms = Terms(**{k: v for k, v in td.items() if k in Terms.__dataclass_fields__})
+    typed_rent = answers.monthly_rent
+    agree_rent = terms.monthly_rent
+    if "monthly_rent" in updates and agree_rent is not None:
+        gate_rent = agree_rent
+        rent_source = "agreement"
+    else:
+        gate_rent = typed_rent if typed_rent is not None else agree_rent
+        rent_source = "typed" if typed_rent is not None else ("agreement" if agree_rent is not None else "none")
+
+    gi = GateInput(
+        area=answers.area,
+        monthly_rent=gate_rent,
+        completion_year=answers.completion_year,
+        use=answers.use,
+        plinth_area_sqm=answers.plinth_area_sqm,
+        landlord_type=answers.landlord_type,
+        **({"current_year": current_year} if current_year else {}),
+    )
+    g = gate_mod.evaluate(gi)
+    gate_out = GateOut(status=g.status.value, text=GATE_TEXT[g.status.value], reasons=g.reasons)
+    which_law = build_which_law_card(gate_out, rent_source)
+
+    clauses_stub = [
+        Clause(index=c.index, number=c.number, kind=c.kind, text=c.text,
+               start=c.start, end=c.end, category=c.category)
+        for c in rep.clauses
+    ]
+    by_index = {c.index: c for c in rep.clauses}
+    rule_flags = rules.run_all(terms, g.status)
+    for f in rule_flags:
+        idx = src.get(ENTRY_TERM.get(f.entry_ids[0], ""))
+        if idx is None:
+            idx = next((c.index for c in clauses_stub if c.kind == "clause" and c.category == f.category), None)
+        f.clause_index = idx
+
+    rule_by_clause: dict[int | None, list[FlagOut]] = {}
+    ruled_pairs: set[tuple[int | None, str]] = set()
+    for f in rule_flags:
+        v = validate(Flag(f.label, f.entry_ids, f.message, None), g.status)
+        if not v.ok:
+            continue
+        for e in f.entry_ids:
+            ruled_pairs.add((f.clause_index, e))
+        cl = by_index.get(f.clause_index)
+        ex = explain(f, cl.text if cl else None, None)
+        cites = [citation(e) for e in f.entry_ids]
+        ltext, pending = label_text_for(f.label, cites)
+        rule_by_clause.setdefault(f.clause_index, []).append(FlagOut(
+            label=f.label,
+            label_text=ltext,
+            severity=SEVERITY[f.label],
+            source="rule",
+            message=f.message,
+            citations=cites,
+            explanation=Explanation(**ex.__dict__),
+            evidence=f.evidence,
+            span=f.span,
+            doc_span=None,
+            verification_pending=pending,
+            verification_note=(PENDING_VERIFICATION_NOTE if pending else None),
+            money_at_stake=money_at_stake_for_flag(f.entry_ids, terms),
+        ))
+
+    new_clauses: list[ClauseOut] = []
+    for c in rep.clauses:
+        kept_llm = [
+            f.model_copy(update={"money_at_stake": money_at_stake_for_flag([ci.id for ci in f.citations], terms)})
+            for f in c.flags
+            if f.source == "llm" and not any((c.index, ci.id) in ruled_pairs for ci in f.citations)
+        ]
+        merged = rule_by_clause.get(c.index, []) + kept_llm
+        new_clauses.append(c.model_copy(update={
+            "flags": merged,
+            "status": status_for(merged, c.notes),
+        }))
+
+    kept_agree_llm = [
+        f.model_copy(update={"money_at_stake": money_at_stake_for_flag([ci.id for ci in f.citations], terms)})
+        for f in rep.agreement_flags
+        if f.source == "llm" and not any((None, ci.id) in ruled_pairs for ci in f.citations)
+    ]
+    new_agree_flags = rule_by_clause.get(None, []) + kept_agree_llm
+
+    gaps_res = detect_gaps(clauses_stub)
+    money_view = build_money_view(terms, clauses=clauses_stub, sources=src)
+    date_events = build_key_dates(terms)
+    priorities = build_priorities(new_clauses, new_agree_flags, gaps_res.shown)
+
+    edited_fields = {e["field"] for e in edited}
+    new_confirm = [it for it in rep.confirm_items if it.get("field") not in edited_fields]
+    if "monthly_rent" in edited_fields:
+        rep.rent_conflict = None
+
+    rep.gate = gate_out
+    rep.which_law = which_law
+    rep.confirm_items = new_confirm
+    rep.edited_facts = edited
+    rep.clauses = new_clauses
+    rep.agreement_flags = new_agree_flags
+    rep.key_facts = _key_facts_for(terms)
+    rep.summary = _summary_for(new_clauses, len(gaps_res.shown))
+    rep.gaps = gaps_res.shown
+    rep.money = money_view.lines
+    rep.dates = date_events
+    rep.priorities = priorities
+    return rep, td
+
+
+__all__ = ["STAGES", "Answers", "Clause", "GateStatus", "analyse", "recompute_report_facts"]

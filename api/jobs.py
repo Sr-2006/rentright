@@ -49,6 +49,9 @@ class Job:
     boxes: dict = field(default_factory=dict)        # "clause:<index>" or "flag:<i>:<j>" -> boxes
     ask_count: int = 0
     updir: Path | None = None
+    answers: object | None = None
+    terms_data: dict = field(default_factory=dict)
+    sources: dict = field(default_factory=dict)
     queued_at: float = field(default_factory=time.time)
     started_at: float | None = None
     deadline: float | None = None

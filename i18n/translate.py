@@ -170,6 +170,22 @@ class BaseTranslator:
         if lang == "en":
             return report
         r = copy.deepcopy(report)
+        r.en_clauses = [
+            {
+                "index": c.index,
+                "text": c.original_text or c.text,
+                "flags": [
+                    {
+                        "label_text": f.label_text,
+                        "what_it_says": f.explanation.what_it_says,
+                        "why_it_matters": f.explanation.why_it_matters,
+                        "ask": f.explanation.ask,
+                    }
+                    for f in c.flags
+                ],
+            }
+            for c in report.clauses
+        ]
         def t(s): return self.translate(s, lang)
         r.language = lang
         r.gate.text = t(r.gate.text)
@@ -225,6 +241,9 @@ class BaseTranslator:
             mc.verdict_text = t(mc.verdict_text)
             if mc.caveat:
                 mc.caveat = t(mc.caveat)
+        for pr in getattr(r, "priorities", []):
+            pr.title = t(pr.title)
+            pr.label_text = t(pr.label_text)
         r.model = {**r.model, "translator": self.name, "translation_fallbacks": self.fallbacks,
                    "glossary_reviewed": REVIEWED.get(lang, False)}
         return r
