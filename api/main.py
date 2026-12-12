@@ -179,6 +179,29 @@ class AskRequest(BaseModel):
         return v
 
 
+class MythCheckRequest(BaseModel):
+    claim: str
+    job_id: str | None = None
+    lang: str = "en"
+
+    @field_validator("claim")
+    @classmethod
+    def _check_claim(cls, v: str) -> str:
+        val = str(v).strip()
+        if not val:
+            raise ValueError("Type a claim or question.")
+        if len(val) > 500:
+            raise ValueError("Claim must be 500 characters or fewer.")
+        return val
+
+    @field_validator("lang")
+    @classmethod
+    def _check_lang(cls, v: str) -> str:
+        if v not in LANG_CODES:
+            raise ValueError(f"Language must be one of: {', '.join(LANG_CODES)}.")
+        return v
+
+
 class State:
     def __init__(self, llm=None, translator=None):
         cache = getattr(llm, "cache", None) if llm is not None else None
@@ -735,6 +758,61 @@ def create_app(llm=None, translator=None) -> Starlette:
                 ans.false_premise = await _run_model(state.translator.translate, ans.false_premise, lang)
         return JSONResponse(ans.model_dump(mode="json"))
 
+    async def myths_list(request: Request):
+        from pipeline.myths import _to_card, load_myths
+        lang = _validated_lang(request.query_params.get("lang"), "en")
+        if isinstance(lang, JSONResponse):
+            return lang
+        cards = [_to_card(item) for item in load_myths()]
+        if lang != "en" and state.translator:
+            for c in cards:
+                c.claim = await _run_model(state.translator.translate, c.claim, lang)
+                c.verdict_text = await _run_model(state.translator.translate, c.verdict_text, lang)
+                if c.caveat:
+                    c.caveat = await _run_model(state.translator.translate, c.caveat, lang)
+        return JSONResponse({"myths": [c.model_dump(mode="json") for c in cards]})
+
+    async def myths_check(request: Request):
+        from pipeline.ask import ask
+        from pipeline.myths import match_myth
+        try:
+            body = await request.json()
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
+            return err(400, "Invalid JSON request body.", code="invalid_json")
+        if not isinstance(body, dict):
+            return err(400, "Request body must be a JSON object.", code="invalid_json")
+        try:
+            req_data = MythCheckRequest.model_validate(body)
+        except ValidationError as exc:
+            return _validation_err(exc, status=400)
+        q = req_data.claim
+        lang = req_data.lang
+        if lang != "en" and state.translator and detect_language(q):
+            q = await _run_model(state.translator.to_english, q)
+        matched = match_myth(q)
+        if matched is not None:
+            if lang != "en" and state.translator:
+                matched.claim = await _run_model(state.translator.translate, matched.claim, lang)
+                matched.verdict_text = await _run_model(state.translator.translate, matched.verdict_text, lang)
+                if matched.caveat:
+                    matched.caveat = await _run_model(state.translator.translate, matched.caveat, lang)
+            return JSONResponse({"matched": True, **matched.model_dump(mode="json"), "fallback_ask": None})
+        if req_data.job_id:
+            job = state.store.get(req_data.job_id)
+            if job and job.status == "done":
+                try:
+                    ans = await _run_model(ask, job.report, q, state.llm)
+                except LLMUnavailable as e:
+                    return err(503, f"The local model is not available: {e}", code="llm_unavailable")
+                if lang != "en" and state.translator:
+                    ans.answer = await _run_model(state.translator.translate, ans.answer, lang)
+                return JSONResponse({"matched": False, "fallback_ask": ans.model_dump(mode="json")})
+        return JSONResponse({
+            "matched": False,
+            "fallback_ask": None,
+            "message": "No common myth matched that claim. Add your agreement to ask about specific clauses.",
+        })
+
     def _health_sync() -> dict:
         out = {"llm": {}, "translator": {}, "ocr": {}}
         try:
@@ -774,6 +852,8 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/reports/{job_id}/calendar.ics", calendar_ics),
         Route("/api/law/{entry_id}", law),
         Route("/api/coverage", coverage_route),
+        Route("/api/myths", myths_list),
+        Route("/api/myths/check", myths_check, methods=["POST"]),
         Route("/api/ask", ask_route, methods=["POST"]),
         Route("/api/health", health),
     ]

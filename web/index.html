@@ -80,6 +80,16 @@
       <p id="form-error" class="error" role="alert" hidden></p>
       <button type="submit" class="btn primary wide" data-t="check"></button>
     </form>
+
+    <div id="myth-check-card" class="block">
+      <h2 data-t="myths_title"></h2>
+      <div id="myth-chips" class="chips"></div>
+      <form id="myth-form" class="ask-row">
+        <input name="claim" autocomplete="off" data-tp="myth_placeholder">
+        <button type="submit" class="btn" data-t="myth_check_btn"></button>
+      </form>
+      <div id="myth-answer" class="answer" hidden></div>
+    </div>
   </section>
 
   <!-- Progress -->
@@ -146,6 +156,11 @@
         <a id="add-calendar" class="btn" data-t="add_calendar"></a>
         <button type="button" class="btn" id="copy-dates" data-t="copy_dates"></button>
       </div>
+    </div>
+
+    <div id="myths-block" class="block" hidden>
+      <h2 data-t="heard_somewhere"></h2>
+      <ul id="myths-list" class="myths-list"></ul>
     </div>
 
     <div class="block">

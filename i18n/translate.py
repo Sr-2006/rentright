@@ -220,6 +220,11 @@ class BaseTranslator:
         for d in getattr(r, "dates", []):
             d.title = t(d.title)
             d.arithmetic = t(d.arithmetic)
+        for mc in getattr(r, "myths", []):
+            mc.claim = t(mc.claim)
+            mc.verdict_text = t(mc.verdict_text)
+            if mc.caveat:
+                mc.caveat = t(mc.caveat)
         r.model = {**r.model, "translator": self.name, "translation_fallbacks": self.fallbacks,
                    "glossary_reviewed": REVIEWED.get(lang, False)}
         return r

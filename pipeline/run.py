@@ -27,6 +27,7 @@ from .llm import LLMUnavailable
 from .masking import mask
 from .models import Flag, GateInput, GateStatus
 from .money import build_money_view, money_at_stake_for_flag
+from .myths import report_myth_cards
 from .offline_facts import extract_offline_facts
 from .report import (
     DEGRADED_BANNER,
@@ -288,6 +289,7 @@ def _analyse_inner(
     gaps_res = detect_gaps(clauses)
     money_view = build_money_view(terms, clauses=clauses, sources=sources)
     date_events = build_key_dates(terms)
+    myth_cards = report_myth_cards(clauses)
     for f in rule_flags:
         idx = sources.get(ENTRY_TERM.get(f.entry_ids[0], ""))
         if idx is None:
@@ -325,6 +327,7 @@ def _analyse_inner(
             gaps=list(gaps_res.shown), gaps_heading=gaps_res.heading, gaps_note=gaps_res.missing_pages_note,
             money=list(money_view.lines), money_note=money_view.note,
             dates=list(date_events),
+            myths=list(myth_cards),
             problems=list(problems), analysed_on_translation=on_translation,
             partial=True, masking_counts=dict(masked.counts),
             model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
@@ -401,6 +404,7 @@ def _analyse_inner(
                     gaps=gaps_res.shown, gaps_heading=gaps_res.heading, gaps_note=gaps_res.missing_pages_note,
                     money=money_view.lines, money_note=money_view.note,
                     dates=date_events,
+                    myths=myth_cards,
                     problems=problems,
                     analysed_on_translation=on_translation,
                     masking_counts=dict(masked.counts),

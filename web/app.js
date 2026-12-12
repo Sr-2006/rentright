@@ -242,6 +242,20 @@ function renderReport() {
     }
   }
 
+  const mythBlock = $("#myths-block");
+  if (mythBlock) {
+    const ml = r.myths || [];
+    mythBlock.hidden = !ml.length;
+    $("#myths-list").replaceChildren(...ml.map(mc => el("li", {},
+      el("strong", { text: mc.claim }),
+      el("p", { text: mc.verdict_text }),
+      mc.caveat ? el("p", { class: "muted", text: mc.caveat }) : null,
+      ...(mc.citations || []).map(ci => ci.kind === "law"
+        ? el("button", { type: "button", class: "cite-btn", text: ci.title, onclick: () => openLaw(ci) })
+        : el("span", { class: "ref-note", text: t("reference_pattern") })),
+    )));
+  }
+
   if (!r.clauses.some(c => c.status === state.filter) && state.filter !== "all") state.filter = r.summary.attention ? "attention" : r.summary.noting ? "noting" : "all";
   renderClauses();
   $("#whatsapp").href = "#";
@@ -421,9 +435,57 @@ function restart() {
   renderThumbs(); show("start");
 }
 
+async function loadMythChips() {
+  const wrap = $("#myth-chips");
+  if (!wrap) return;
+  const r = await fetch(`api/myths?lang=${state.lang}`).then(x => x.json()).catch(() => ({ myths: [] }));
+  wrap.replaceChildren(...(r.myths || []).map(m => el("button", {
+    type: "button", class: "chip", text: m.claim, onclick: () => {
+      const box = $("#myth-answer");
+      renderMythResult({ matched: true, ...m }, box);
+    },
+  })));
+}
+
+function renderMythResult(d, box) {
+  box.hidden = false;
+  if (d.matched) {
+    box.replaceChildren(...[
+      el("p", {}, el("strong", { text: d.claim })),
+      el("p", { text: d.verdict_text }),
+      d.verified_as_of ? el("p", { class: "muted", text: t("verified_as_of", { v: d.verified_as_of }) }) : null,
+      d.caveat ? el("p", { class: "muted", text: d.caveat }) : null,
+      (d.citations || []).length ? el("ul", { class: "cites" }, d.citations.map(ci => el("li", { lang: "en" },
+        ci.kind === "law"
+          ? el("button", { type: "button", class: "cite-btn", text: ci.title, onclick: () => openLaw(ci) })
+          : el("span", { class: "ref-note", text: t("reference_pattern") })))) : null,
+    ].filter(Boolean));
+  } else if (d.fallback_ask) {
+    box.replaceChildren(el("p", { text: d.fallback_ask.answer }));
+  } else {
+    box.replaceChildren(el("p", { class: "muted", text: d.message || t("cannot_tell") }));
+  }
+}
+
+async function checkMyth(ev) {
+  ev.preventDefault();
+  const claim = ev.target.claim.value.trim();
+  if (!claim) return;
+  const box = $("#myth-answer");
+  box.hidden = false; box.textContent = "…";
+  const res = await fetch("api/myths/check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ claim, job_id: state.job, lang: state.lang }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { box.textContent = (d.error && d.error.message) || `Error ${res.status}`; return; }
+  renderMythResult(d, box);
+}
+
 /* ---------- wiring ---------- */
 document.addEventListener("DOMContentLoaded", async () => {
-  $("#lang-select").addEventListener("change", e => loadLang(e.target.value));
+  $("#lang-select").addEventListener("change", e => { loadLang(e.target.value); loadMythChips(); });
   $("#camera").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
   $("#files").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
   $("#questions").addEventListener("submit", submit);
@@ -431,7 +493,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   $$("[data-action=restart]").forEach(b => b.addEventListener("click", restart));
   $("#copy").addEventListener("click", async () => { await copy(state.shareText || ""); $("#copy").textContent = t("copied"); setTimeout(() => { $("#copy").textContent = t("copy_questions"); }, 1500); });
   $("#ask").addEventListener("submit", ask);
+  if ($("#myth-form")) $("#myth-form").addEventListener("submit", checkMyth);
   $("#delete").addEventListener("click", del);
   const browser = (navigator.language || "en").slice(0, 2);
   await loadLang(store("rr-lang") || (LANGS[browser] ? browser : "en"));
+  loadMythChips();
 });

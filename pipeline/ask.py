@@ -13,10 +13,12 @@ from .judge import GATE_TEXT, allowed_labels, candidates, describe
 from .lawset import default_lawset, default_refset
 from .llm import NeedsManualReview
 from .models import GateStatus
+from .myths import match_myth
 from .report import Citation, Report, citation
 
-STOP = set("a an the is are was can my me i to of in on for and or if do does will be it this that what how when "
-           "who why with at by from have has as about".split())
+STOP = {"a", "an", "the", "is", "are", "was", "can", "my", "me", "i", "to", "of", "in", "on", "for", "and", "or",
+        "if", "do", "does", "will", "be", "it", "this", "that", "what", "how", "when", "who", "why", "with", "at",
+        "by", "from", "have", "has", "as", "about"}
 TOPIC_CATEGORY = [
     (r"deposit|advance|refund|forfeit", "security_deposit"),
     (r"repair|fix|leak|maintenance work|paint", "maintenance_repairs"),
@@ -26,14 +28,6 @@ TOPIC_CATEGORY = [
     (r"evict|throw|possession|default|electricity|water|cut", "eviction_default"),
     (r"enter|visit|inspect|key|privacy", "landlord_entry"),
     (r"register|stamp|term|period|month", "registration_duration"),
-]
-FALSE_PREMISES = [
-    (r"30[- ]?days?", r"deposit|refund", "KRA-GAP-DEPOSIT",
-     "There is no 30-day deposit refund rule in the Karnataka Rent Act or the Model Tenancy Act. "
-     "The Model Tenancy Act links the refund to the day you hand back the house, without a fixed number of days."),
-    (r"illegal|not allowed|banned", r"deposit.*(more than|above|over)|(more than|above|over).*deposit", "MTA-11-1",
-     "A deposit above 2 months' rent is not illegal in Karnataka. The 2-month limit is in the Model Tenancy Act, "
-     "a national model law that Karnataka has not made binding."),
 ]
 
 
@@ -59,7 +53,7 @@ def _tokens(s: str) -> set[str]:
 
 def relevant_clauses(report: Report, question: str, k: int = 4):
     q = _tokens(question)
-    cats = {c for rx, c in TOPIC_CATEGORY if re.search(rx, question, re.I)}
+    cats = {c for rx, c in TOPIC_CATEGORY if re.search(rx, question, re.IGNORECASE)}
     scored = []
     for c in report.clauses:
         if c.kind != "clause":
@@ -73,10 +67,14 @@ def relevant_clauses(report: Report, question: str, k: int = 4):
 
 def ask(report: Report, question: str, llm) -> AskAnswer:
     question = question.strip()[:500]
-    for q_rx, topic_rx, entry_id, correction in FALSE_PREMISES:
-        if re.search(q_rx, question, re.I) and re.search(topic_rx, question, re.I):
-            return AskAnswer(answer=correction, answerable=True, false_premise=correction,
-                             citations=[citation(entry_id)] if not entry_id.startswith("KRA-GAP") else [])
+    myth = match_myth(question)
+    if myth is not None:
+        return AskAnswer(
+            answer=myth.verdict_text,
+            answerable=True,
+            false_premise=myth.verdict_text,
+            citations=myth.citations,
+        )
     clauses = relevant_clauses(report, question)
     if not clauses:
         return AskAnswer(answer="I can't tell from this agreement. None of its clauses seem to cover this.",
@@ -105,7 +103,7 @@ def ask(report: Report, question: str, llm) -> AskAnswer:
                 evidence.append({"clause": c.number or str(c.index), "text": ev.strip()})
                 break
     answer = out.answer.strip()
-    if re.search(r"\b(illegal|unlawful)\b", answer, re.I) and not any(
+    if re.search(r"\b(illegal|unlawful)\b", answer, re.IGNORECASE) and not any(
             "CONFLICTS_WITH_BINDING_LAW" in allowed[i] for i in cites):
         answer = ("I can't confirm whether this is against the law from the provisions RentRight has verified. "
                   "Please check with a lawyer or the District Legal Services Authority.")

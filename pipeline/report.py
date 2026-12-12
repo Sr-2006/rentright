@@ -168,6 +168,16 @@ class DateEvent(BaseModel):
     timezone: str = "Asia/Kolkata"
 
 
+class MythCard(BaseModel):
+    id: str
+    claim: str
+    verdict_text: str
+    citations: list[Citation] = []
+    verified_as_of: str = ""
+    caveat: str = ""
+    review_required: bool = True
+
+
 class Summary(BaseModel):
     attention: int
     attention_pending: int = 0
@@ -194,6 +204,7 @@ class Report(BaseModel):
     money: list[MoneyLine] = []
     money_note: str = MONEY_NOTE
     dates: list[DateEvent] = []
+    myths: list[MythCard] = []
     problems: list[str] = []
     analysed_on_translation: bool = False
     partial: bool = False

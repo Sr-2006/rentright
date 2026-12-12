@@ -124,5 +124,10 @@
   "money_formula": "सूत्र",
   "dates_title": "मुख्य तिथियाँ",
   "add_calendar": "कैलेंडर में जोड़ें",
-  "copy_dates": "तिथियाँ कॉपी करें"
+  "copy_dates": "तिथियाँ कॉपी करें",
+  "myths_title": "भ्रम जाँच: आम दावे",
+  "heard_somewhere": "कहीं सुना है?",
+  "myth_placeholder": "उदाहरण: कर्नाटक में 2026 में 2 महीने की जमा सीमा है",
+  "myth_check_btn": "दावा जाँचें",
+  "verified_as_of": "कानून सूची तिथि: {v}"
 }

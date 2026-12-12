@@ -1,0 +1,86 @@
+{
+  "_meta": {
+    "purpose": "Common residential rental myths answered strictly from RentRight's verified law set.",
+    "version": "1.0",
+    "verified_as_of": "f0ba74379168 (2026-10-17; as amended to Karnataka Act 07 of 2026)"
+  },
+  "myths": [
+    {
+      "id": "MYTH-30-DAY-REFUND",
+      "match": [
+        "\\b30[- ]?days?\\b.*(?:deposit|refund|return)",
+        "(?:deposit|refund|return).*\\b30[- ]?days?\\b"
+      ],
+      "topic_keywords": ["refund", "return of deposit", "security deposit"],
+      "claim": "The law says the deposit must come back in 30 days.",
+      "verdict_text": "There is no 30-day deposit refund rule: no such provision was found in the Karnataka Rent Act as amended to Act 07 of 2026. Under the Model Tenancy Act (not adopted by Karnataka), refund is due on the date the landlord takes over vacant possession, with no number of days specified.",
+      "entry_ids": ["KRA-GAP-DEPOSIT", "MTA-11-2"],
+      "verified_as_of": "f0ba74379168 (2026-10-17; as amended to Karnataka Act 07 of 2026)",
+      "caveat": "Karnataka Rent Rules and state notifications were not checked; this check awaits lawyer verification.",
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "MYTH-DEPOSIT-CAP-KARNATAKA",
+      "match": [
+        "(?:2|two|do)[- ]?(?:months?|mahine).*(?:deposit|advance|cap|limit)",
+        "(?:deposit|advance).*(?:cap|limit|2026|amendment|two[- ]?months?|2[- ]?months?|more than|above|over)",
+        "2026.*(?:deposit|advance|amendment)"
+      ],
+      "topic_keywords": ["security deposit", "deposit", "advance"],
+      "claim": "Karnataka caps the security deposit at two months' rent (or the 2026 amendment capped deposits).",
+      "verdict_text": "No provision fixing or capping a security deposit was found in the Karnataka Rent Act as amended to Act 07 of 2026. The two months' rent limit for residential premises comes from the Model Tenancy Act, a national model law not adopted by Karnataka.",
+      "entry_ids": ["KRA-GAP-DEPOSIT", "MTA-11-1"],
+      "verified_as_of": "f0ba74379168 (2026-10-17; as amended to Karnataka Act 07 of 2026)",
+      "caveat": "Karnataka Rent Rules and any state notification were not checked; this check awaits lawyer verification.",
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "MYTH-KRA-PROTECTS-ALL",
+      "match": [
+        "(?:karnataka rent act|kra|rent act).*(?:every|all)\\s+(?:rented\\s+|residential\\s+)?(?:tenant|tenants|house|houses|flat|flats|lease|leases|home|homes)",
+        "(?:every|all)\\s+(?:rented\\s+|residential\\s+)?(?:tenant|tenants|house|houses|flat|flats|home|homes).*(?:karnataka rent act|kra|rent act)"
+      ],
+      "topic_keywords": ["karnataka rent act", "standard rent", "premises"],
+      "claim": "The Karnataka Rent Act protects every tenant in Karnataka.",
+      "verdict_text": "No: the Karnataka Rent Act does not apply to premises whose standard or deemed rent exceeds Rs 3,500 per month in Part A First Schedule areas or Rs 2,000 per month elsewhere, or to buildings constructed or substantially renovated for 15 years from completion.",
+      "entry_ids": ["KRA-2-3e", "KRA-2-3f"],
+      "verified_as_of": "f0ba74379168 (2026-10-17; as amended to Karnataka Act 07 of 2026)",
+      "caveat": "Government exemption notifications were not checked; these provisions await lawyer verification.",
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "MYTH-UNREGISTERED-ANY-LENGTH",
+      "match": [
+        "(?:lease|agreement).*without registration",
+        "(?:never\\s+need|no\\s+need)\\s+to\\s+register.*(?:any\\s+(?:length|duration)|rental\\s+agreement|lease)",
+        "unregistered.*(?:lease|agreement).*(?:valid|optional)|registration.*optional.*(?:any length|lease)",
+        "(?:3 year|24 month|5 year).*unregistered.*valid"
+      ],
+      "topic_keywords": ["register", "registration", "sub-registrar"],
+      "claim": "A lease of any length is valid without registration.",
+      "verdict_text": "Under the Transfer of Property Act and the Registration Act (awaiting lawyer verification), a lease for a term exceeding one year must be registered, and if unregistered cannot be received as evidence of the transaction; an 11-month lease deed is not compulsorily registrable.",
+      "entry_ids": ["TPA-107", "RA-17-49"],
+      "verified_as_of": "f0ba74379168 (2026-10-17; as amended to Karnataka Act 07 of 2026)",
+      "caveat": "Section text for Registration Act s.17/49 is awaiting primary verification.",
+      "review_required": true,
+      "drafted_by": "assistant"
+    },
+    {
+      "id": "MYTH-11-MONTH-NO-RISK",
+      "match": [
+        "(?:11|eleven)[- ]?months?.*(?:no (?:legal )?risk|zero (?:legal )?risk|risk[- ]?free|nothing can bind|cannot claim)"
+      ],
+      "topic_keywords": ["11 (eleven) months", "11 months", "eleven months"],
+      "claim": "An 11-month agreement means there is no legal risk.",
+      "verdict_text": "An 11-month lease deed is not compulsorily registrable under the Registration Act. That length affects registration only; other written terms in the agreement on deposit, notice, repairs and default still govern what you sign.",
+      "entry_ids": ["RA-17-49"],
+      "verified_as_of": "f0ba74379168 (2026-10-17; as amended to Karnataka Act 07 of 2026)",
+      "caveat": "This explanation awaits lawyer verification and does not make a new legal claim.",
+      "review_required": true,
+      "drafted_by": "assistant"
+    }
+  ]
+}

@@ -123,5 +123,10 @@
   "money_formula": "Formula",
   "dates_title": "Key dates",
   "add_calendar": "Add to calendar",
-  "copy_dates": "Copy dates"
+  "copy_dates": "Copy dates",
+  "myths_title": "Myth check: common claims",
+  "heard_somewhere": "Heard it somewhere?",
+  "myth_placeholder": "For example: Karnataka capped deposits at 2 months in 2026",
+  "myth_check_btn": "Check claim",
+  "verified_as_of": "Lawset checked as of: {v}"
 }
