@@ -102,6 +102,8 @@ def test_search_and_next_flagged(live_server_url):
         page = b.new_page(viewport={"width": 390, "height": 844})
         _run_to_report(page, live_server_url)
         page.click("[data-filter=all]")
+        while page.locator("#clauses-more:visible").count():
+            page.click("#clauses-more")
         total_all = page.locator("#clauses > li").count()
         assert total_all >= 10
         page.fill("#clause-search", "repaint")

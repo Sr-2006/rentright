@@ -211,5 +211,7 @@
   "full_print_report": "ಸಂಪೂರ್ಣ ಮುದ್ರಣ ವರದಿ",
   "large_print_report": "ದೊಡ್ಡ ಅಕ್ಷರ ಮುದ್ರಣ (150%)",
   "email_myself": "ನನಗೆ ಇಮೇಲ್ ಮಾಡಿ",
-  "copy_priorities": "ಆದ್ಯತಾ ಪಟ್ಟಿ ನಕಲಿಸಿ"
+  "copy_priorities": "ಆದ್ಯತಾ ಪಟ್ಟಿ ನಕಲಿಸಿ",
+  "skip_to_main": "ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ತೆರಳಿ",
+  "offline_shell_msg": "RentRight ನಿಮ್ಮ ಲ್ಯಾಪ್‌ಟಾಪ್‌ನಲ್ಲಿ ಚಾಲನೆಯಲ್ಲಿಲ್ಲ. run.ps1 (Windows) ಅಥವಾ ./run.sh (macOS/Linux) ಮೂಲಕ ಪ್ರಾರಂಭಿಸಿ."
 }

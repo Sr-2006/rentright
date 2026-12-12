@@ -211,5 +211,7 @@
   "full_print_report": "పూర్తి ప్రింట్ నివేదిక",
   "large_print_report": "పెద్ద ప్రింట్ (150%)",
   "email_myself": "నాకు ఇమెయిల్ చేయండి",
-  "copy_priorities": "ప్రాధాన్యత జాబితాను కాపీ చేయండి"
+  "copy_priorities": "ప్రాధాన్యత జాబితాను కాపీ చేయండి",
+  "skip_to_main": "ప్రధాన విషయానికి వెళ్ళండి",
+  "offline_shell_msg": "RentRight మీ ల్యాప్‌టాప్‌లో నడవడం లేదు. run.ps1 (Windows) లేదా ./run.sh (macOS/Linux) తో ప్రారంభించండి."
 }

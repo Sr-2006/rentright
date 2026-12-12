@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<a class="skip-link" href="#app" data-t="skip_to_main">Skip to main content</a>
 <header class="top">
   <div class="brand">
     <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="22" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="9" y="10" width="14" height="4" rx="1" fill="#FFE58A"/><path d="M9 19h14M9 23h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
@@ -30,6 +31,7 @@
 </header>
 
 <main id="app">
+  <p id="offline-shell-banner" class="warn block" role="alert" hidden data-t="offline_shell_msg"></p>
   <!-- Start: add the agreement and answer three questions -->
   <section id="start" class="screen">
     <h1 id="start-heading" class="screen-heading sr-only" tabindex="-1" data-t="app_name"></h1>
@@ -128,7 +130,7 @@
 
   <!-- Progress -->
   <section id="progress" class="screen" hidden>
-    <h2 id="progress-heading" class="screen-heading" tabindex="-1" data-t="progress_heading"></h2>
+    <h1 id="progress-heading" class="screen-heading" tabindex="-1" data-t="progress_heading"></h1>
     <div id="progress-live" role="status" aria-live="polite" class="sr-only"></div>
     <progress id="progress-bar" max="100" value="0"></progress>
     <p id="progress-detail" class="muted"></p>
@@ -149,7 +151,7 @@
 
   <!-- Failure -->
   <section id="failed" class="screen" hidden>
-    <h2 id="failed-heading" class="screen-heading" tabindex="-1" data-t="failed"></h2>
+    <h1 id="failed-heading" class="screen-heading" tabindex="-1" data-t="failed"></h1>
     <p id="fail-msg" class="error"></p>
     <div class="actions">
       <button type="button" id="retry-same" class="btn primary" data-t="retry_same_photos"></button>
@@ -171,7 +173,7 @@
         <strong id="missing-pages-title">Pages may be missing</strong>
         <ul id="missing-pages-list"></ul>
       </div>
-      <h2 id="report-heading" class="screen-heading" tabindex="-1" data-t="summary_title"></h2>
+      <h1 id="report-heading" class="screen-heading" tabindex="-1" data-t="summary_title"></h1>
       <div class="counts">
         <button type="button" class="count attention" data-filter="attention"><b id="n-attention">0</b><span data-t="need_attention"></span></button>
         <button type="button" class="count noting" data-filter="noting"><b id="n-noting">0</b><span data-t="worth_noting"></span></button>
@@ -253,6 +255,7 @@
         </div>
       </div>
       <ol id="clauses" class="clauses"></ol>
+      <button id="clauses-more" type="button" class="btn wide" hidden></button>
     </div>
 
     <div class="block">
@@ -295,13 +298,13 @@
 
   <!-- Evidence -->
   <section id="evidence" class="screen" hidden>
-    <h2 id="evidence-heading" class="screen-heading" tabindex="-1" data-t="evidence_title"></h2>
+    <h1 id="evidence-heading" class="screen-heading" tabindex="-1" data-t="evidence_title"></h1>
     <div id="evidence-body" class="block"></div>
     <button type="button" id="evidence-back" class="btn" data-t="back_home"></button>
   </section>
 </main>
 
-<dialog id="law">
+<dialog id="law" aria-labelledby="law-title">
   <form method="dialog">
     <h3 id="law-title"></h3>
     <div id="law-body" class="law-body"></div>
@@ -310,9 +313,10 @@
   </form>
 </dialog>
 
-<dialog id="pageview">
+<dialog id="pageview" aria-labelledby="pageview-title">
   <form method="dialog">
-    <div class="pagewrap"><img id="page-img" alt=""><div id="page-marks"></div></div>
+    <h3 id="pageview-title" class="sr-only" data-t="show_on_page"></h3>
+    <div class="pagewrap"><img id="page-img" alt="" decoding="async"><div id="page-marks"></div></div>
     <button class="btn" data-t="close"></button>
   </form>
 </dialog>
@@ -334,8 +338,10 @@
 </dialog>
 
 <footer class="foot">
-  <span data-t="footer"></span>
-  · <a id="open-evidence" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
+  <nav aria-label="Footer">
+    <span data-t="footer"></span>
+    · <a id="open-evidence" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
+  </nav>
 </footer>
 <script src="app.js"></script>
 </body>

@@ -211,5 +211,7 @@
   "full_print_report": "முழு அச்சு அறிக்கை",
   "large_print_report": "பெரிய அச்சு (150%)",
   "email_myself": "எனக்கு மின்னஞ்சல் அனுப்பு",
-  "copy_priorities": "முன்னுரிமைப் பட்டியலை நகலெடு"
+  "copy_priorities": "முன்னுரிமைப் பட்டியலை நகலெடு",
+  "skip_to_main": "முதன்மை உள்ளடக்கத்திற்குச் செல்",
+  "offline_shell_msg": "RentRight உங்கள் மடிக்கணினியில் இயங்கவில்லை. run.ps1 (Windows) அல்லது ./run.sh (macOS/Linux) மூலம் தொடங்கவும்."
 }

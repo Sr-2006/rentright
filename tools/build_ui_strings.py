@@ -168,6 +168,8 @@ HI = {
     "large_print_report": "बड़ा प्रिंट (150%)",
     "email_myself": "मुझे ईमेल करें",
     "copy_priorities": "प्राथमिकता सूची कॉपी करें",
+    "skip_to_main": "मुख्य सामग्री पर जाएँ",
+    "offline_shell_msg": "RentRight आपके लैपटॉप पर नहीं चल रहा है। run.ps1 (Windows) या ./run.sh (macOS/Linux) से शुरू करें।",
 }
 
 TE = {
@@ -330,6 +332,8 @@ TE = {
     "large_print_report": "పెద్ద ప్రింట్ (150%)",
     "email_myself": "నాకు ఇమెయిల్ చేయండి",
     "copy_priorities": "ప్రాధాన్యత జాబితాను కాపీ చేయండి",
+    "skip_to_main": "ప్రధాన విషయానికి వెళ్ళండి",
+    "offline_shell_msg": "RentRight మీ ల్యాప్‌టాప్‌లో నడవడం లేదు. run.ps1 (Windows) లేదా ./run.sh (macOS/Linux) తో ప్రారంభించండి.",
 }
 
 TA = {
@@ -493,6 +497,8 @@ TA = {
     "large_print_report": "பெரிய அச்சு (150%)",
     "email_myself": "எனக்கு மின்னஞ்சல் அனுப்பு",
     "copy_priorities": "முன்னுரிமைப் பட்டியலை நகலெடு",
+    "skip_to_main": "முதன்மை உள்ளடக்கத்திற்குச் செல்",
+    "offline_shell_msg": "RentRight உங்கள் மடிக்கணினியில் இயங்கவில்லை. run.ps1 (Windows) அல்லது ./run.sh (macOS/Linux) மூலம் தொடங்கவும்.",
 }
 
 ML = {
@@ -656,6 +662,8 @@ ML = {
     "large_print_report": "വലിയ അച്ചടി (150%)",
     "email_myself": "എനിക്ക് ഇമെയിൽ ചെയ്യുക",
     "copy_priorities": "മുൻഗണനാ പട്ടിക പകർത്തുക",
+    "skip_to_main": "പ്രധാന ഉള്ളടക്കത്തിലേക്ക് പോകുക",
+    "offline_shell_msg": "RentRight നിങ്ങളുടെ ലാപ്‌ടോപ്പിൽ പ്രവർത്തിക്കുന്നില്ല. run.ps1 (Windows) അല്ലെങ്കിൽ ./run.sh (macOS/Linux) ഉപയോഗിച്ച് ആരംഭിക്കുക.",
 }
 
 LANGS = {"hi": ("Hindi", HI), "te": ("Telugu", TE), "ta": ("Tamil", TA), "ml": ("Malayalam", ML)}

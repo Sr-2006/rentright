@@ -210,5 +210,7 @@
   "full_print_report": "Full printable report",
   "large_print_report": "Large print (150%)",
   "email_myself": "Email to myself",
-  "copy_priorities": "Copy priority list"
+  "copy_priorities": "Copy priority list",
+  "skip_to_main": "Skip to main content",
+  "offline_shell_msg": "RentRight is not running on your laptop. Start it with run.ps1 (Windows) or ./run.sh (macOS/Linux)."
 }

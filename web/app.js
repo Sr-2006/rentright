@@ -124,6 +124,7 @@ async function loadLang(lang) {
   state.lang = lang;
   state.strings = await (await fetch(`i18n/${lang}.json`)).json();
   document.documentElement.lang = lang;
+  if ($("#app")) $("#app").lang = lang;
   $$("[data-t]").forEach(n => { n.textContent = t(n.dataset.t); });
   $$("[data-tp]").forEach(n => { n.placeholder = t(n.dataset.tp); });
   $("#lang-select").value = lang;
@@ -204,10 +205,14 @@ function renderPreflight(h) {
 
 async function checkHealth() {
   if (state.screen && state.screen !== "start") return;
+  const off = $("#offline-shell-banner");
   try {
     const res = await fetch("api/health");
-    if (res.ok) renderPreflight(await res.json());
-  } catch (e) { /* offline / server restarting */ }
+    if (res.ok) {
+      if (off) off.hidden = true;
+      renderPreflight(await res.json());
+    } else if (off) off.hidden = false;
+  } catch (e) { if (off) off.hidden = false; }
 }
 
 /* ---------- pages & photo quality ---------- */
@@ -288,7 +293,7 @@ function renderThumbs() {
   const ol = $("#thumbs");
   if (!ol) return;
   ol.replaceChildren(...state.pages.map((p, i) => el("li", {},
-    p.url ? el("img", { src: p.url, alt: t("page", { n: i + 1 }) }) : el("div", { class: "pdf", text: (p.name || "FILE").split(".").pop().toUpperCase().slice(0, 4) }),
+    p.url ? el("img", { src: p.url, alt: t("page", { n: i + 1 }), loading: "lazy", decoding: "async" }) : el("div", { class: "pdf", text: (p.name || "FILE").split(".").pop().toUpperCase().slice(0, 4) }),
     el("div", { class: "num", text: t("page", { n: i + 1 }) }),
     p.quality ? el("div", { class: `quality-badge ${p.quality === "sharp" ? "ok" : "warn"}`, text: t(`badge_${p.quality}`) }) : null,
     p.quality && p.quality !== "sharp" ? el("button", {
@@ -490,36 +495,18 @@ async function poll() {
     return fail(t("watchdog_timeout"));
   }
 
+  function onNetErr() {
+    pollState.netErrors += 1;
+    if (pollState.netErrors >= 3) { clearPollTimer(); return fail(t("net_failed")); }
+    const ns = $("#net-status");
+    if (ns) { ns.textContent = t("net_retrying"); ns.hidden = false; }
+    pollState.delayMs = Math.min(5000, Math.round(pollState.delayMs * 1.5));
+    pollTimer = setTimeout(poll, pollState.delayMs);
+  }
   let res;
-  try {
-    res = await fetch(`api/jobs/${state.job}`);
-  } catch (e) {
-    pollState.netErrors += 1;
-    if (pollState.netErrors >= 3) {
-      clearPollTimer();
-      return fail(t("net_failed"));
-    }
-    if ($("#net-status")) { $("#net-status").textContent = t("net_retrying"); $("#net-status").hidden = false; }
-    pollState.delayMs = Math.min(5000, Math.round(pollState.delayMs * 1.5));
-    pollTimer = setTimeout(poll, pollState.delayMs);
-    return;
-  }
-
-  if (res.status === 404) {
-    clearPollTimer();
-    return fail(t("expired_retry"));
-  }
-  if (!res.ok) {
-    pollState.netErrors += 1;
-    if (pollState.netErrors >= 3) {
-      clearPollTimer();
-      return fail(t("net_failed"));
-    }
-    if ($("#net-status")) { $("#net-status").textContent = t("net_retrying"); $("#net-status").hidden = false; }
-    pollState.delayMs = Math.min(5000, Math.round(pollState.delayMs * 1.5));
-    pollTimer = setTimeout(poll, pollState.delayMs);
-    return;
-  }
+  try { res = await fetch(`api/jobs/${state.job}`); } catch (e) { return onNetErr(); }
+  if (res.status === 404) { clearPollTimer(); return fail(t("expired_retry")); }
+  if (!res.ok) return onNetErr();
 
   const r = await res.json().catch(() => null);
   if (!r) {
@@ -905,7 +892,7 @@ function jumpToClause(clauseIdx) {
   state.filter = "all";
   state.search = "";
   if ($("#clause-search")) $("#clause-search").value = "";
-  renderClauses();
+  renderClauses(true);
   const li = $(`#clause-item-${clauseIdx}`);
   if (li) {
     const det = li.querySelector("details");
@@ -914,7 +901,8 @@ function jumpToClause(clauseIdx) {
   }
 }
 
-function renderClauses() {
+let _clauseObserver = null;
+function renderClauses(renderAll = false) {
   const r = state.data.report;
   $$(".filters button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.filter === state.filter)));
   const q = (state.search || "").trim().toLowerCase();
@@ -928,8 +916,62 @@ function renderClauses() {
     return true;
   });
   const enMap = new Map((r.en_clauses || []).map(ec => [ec.index, ec]));
-  $("#clauses").replaceChildren(...list.map(c => clauseItem(c, enMap.get(c.index) || null)));
+  const ul = $("#clauses");
+  const more = $("#clauses-more");
+  if (_clauseObserver) { _clauseObserver.disconnect(); _clauseObserver = null; }
+  const step = renderAll ? list.length : 8;
+  let shown = Math.min(list.length, step);
+  ul.replaceChildren(...list.slice(0, shown).map(c => clauseItem(c, enMap.get(c.index) || null)));
+  if (more) {
+    more.hidden = shown >= list.length;
+    if (!more.hidden) {
+      more.textContent = `+${list.length - shown}`;
+      const appendBatch = () => {
+        const next = list.slice(shown, shown + 8).map(c => clauseItem(c, enMap.get(c.index) || null));
+        shown += next.length;
+        ul.append(...next);
+        if (shown >= list.length) {
+          if (_clauseObserver) _clauseObserver.disconnect();
+          more.hidden = true;
+        } else {
+          more.textContent = `+${list.length - shown}`;
+        }
+      };
+      more.onclick = appendBatch;
+      if (window.IntersectionObserver) {
+        _clauseObserver = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) appendBatch(); });
+        _clauseObserver.observe(more);
+      }
+    }
+  }
   state.nextFlagPtr = -1;
+}
+
+function openModal(dlg) {
+  if (!dlg) return;
+  const trigger = document.activeElement;
+  if (!dlg._trapped) {
+    dlg._trapped = true;
+    dlg.addEventListener("keydown", e => {
+      if (e.key !== "Tab") return;
+      const focusables = $$("button:not([hidden]):not(:disabled),a[href]:not([hidden]),input:not([hidden]),[tabindex]:not([tabindex='-1'])", dlg).filter(x => x.offsetParent !== null);
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  }
+  dlg.addEventListener("close", () => { if (trigger && trigger.focus) trigger.focus(); }, { once: true });
+  dlg.showModal();
+  const f0 = $("button:not([hidden]),a[href]:not([hidden])", dlg);
+  if (f0) f0.focus();
+}
+
+function sevIcon(key) {
+  if (key === "attention" || key === "CONFLICTS_WITH_BINDING_LAW") return "⚠";
+  if (key === "noting" || key === "ONE_SIDED_VS_REFERENCE" || key.startsWith("DEPARTS_")) return "◆";
+  if (key === "note") return "•";
+  return "✓";
 }
 
 function openProvenance(titleText, bodyText) {
@@ -937,7 +979,7 @@ function openProvenance(titleText, bodyText) {
   if (!dlg) return;
   if ($("#provenance-title")) $("#provenance-title").textContent = titleText;
   if ($("#provenance-body")) $("#provenance-body").textContent = bodyText;
-  dlg.showModal();
+  openModal(dlg);
 }
 
 function clauseItem(c, enItem = null) {
@@ -951,11 +993,13 @@ function clauseItem(c, enItem = null) {
         ...(enItem.flags || []).map(ef => el("p", { class: "muted", text: `${ef.label_text}: ${ef.what_it_says} — ${ef.ask}` })))
     : null;
   const docWrap = el("div", { class: "bilingual-wrap" }, docText(c), enPanel);
-  const d = el("details", {},
-    el("summary", {},
-      el("span", { class: `dot ${c.status}`, "aria-hidden": "true" }),
-      el("span", {}, el("span", { class: "c-title", text: title }), el("span", { class: "c-first", text: first })),
-      el("span", { class: "c-num", text: c.number ? t("clause_n", { n: c.number }) : "" })),
+  const sum = el("summary", { "aria-expanded": "false" },
+    el("span", { class: `dot ${c.status}`, "aria-hidden": "true" }),
+    el("span", { class: "sev-icon", "aria-hidden": "true", text: sevIcon(c.status) }),
+    el("span", {}, el("span", { class: "c-title", text: title }), el("span", { class: "c-first", text: first })),
+    el("span", { class: "c-num", text: c.number ? t("clause_n", { n: c.number }) : "" }));
+  const d = el("details", { ontoggle: () => sum.setAttribute("aria-expanded", String(d.open)) },
+    sum,
     el("div", { class: "card" },
       c.flags.length ? null : el("p", { class: "muted", text: statusText }),
       c.original_text ? el("p", { class: "muted", text: t("translated_note") }) : null,
@@ -1001,7 +1045,9 @@ function flagBlock(c, f, j) {
   const lVer = (state.data.report.model && state.data.report.model.lawset_version) || "";
   const isRule = f.source !== "llm";
   return el("div", { class: "flag" },
-    el("button", { type: "button", class: `label ${f.label}`, text: f.label_text, onclick: () => openLegend() }),
+    el("button", { type: "button", class: `label ${f.label}`, onclick: () => openLegend() },
+      el("span", { class: "sev-icon", "aria-hidden": "true", text: sevIcon(f.label) }),
+      f.label_text),
     el("div", { class: "prov-row" },
       el("button", {
         type: "button", class: "prov-chip",
@@ -1036,7 +1082,7 @@ async function openLaw(ci) {
   const src = $("#law-source");
   src.hidden = !ci.source_url;
   if (ci.source_url) src.href = ci.source_url;
-  d.showModal();
+  openModal(d);
   const r = await fetch(`api/law/${encodeURIComponent(ci.id)}`).then(x => x.json()).catch(() => ({}));
   const body = $("#law-body");
   body.replaceChildren();
@@ -1076,7 +1122,7 @@ function openLegend() {
     dl.replaceChildren(...items);
   }
   const dlg = $("#legend");
-  if (dlg) dlg.showModal();
+  if (dlg) openModal(dlg);
 }
 
 function showPage(boxes) {
@@ -1086,7 +1132,7 @@ function showPage(boxes) {
   $("#page-marks").replaceChildren(...boxes.filter(b => b.page === page).map(b => el("span", {
     style: `left:${b.x * 100}%;top:${b.y * 100}%;width:${b.w * 100}%;height:${b.h * 100}%`,
   })));
-  $("#pageview").showModal();
+  openModal($("#pageview"));
   setTimeout(() => { const m = $("#page-marks span"); if (m) m.scrollIntoView({ block: "center" }); }, 50);
 }
 
@@ -1138,20 +1184,7 @@ async function clearAllLocal() {
   show("start");
 }
 
-function restart() {
-  state.pages.forEach(p => p.url && URL.revokeObjectURL(p.url));
-  Object.assign(state, { pages: [], job: null, data: null, filter: "attention", isDemo: false });
-  $("#text").value = ""; $("#questions").reset(); $("#answer").hidden = true;
-  if ($("#exact-year")) $("#exact-year").hidden = true;
-  if ($("#demo-badge")) $("#demo-badge").hidden = true;
-  clearFieldErrors();
-  clearSession();
-  idbClearPages();
-  renderThumbs();
-  updatePasteCount();
-  updateAreaHint();
-  show("start");
-}
+function restart() { return clearAllLocal(); }
 
 async function loadMythChips() {
   const wrap = $("#myth-chips");
@@ -1276,7 +1309,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $$("[data-filter]").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.filter; renderClauses(); $("#clauses").scrollIntoView({ block: "start" }); }));
   if ($("#mt-dismiss")) $("#mt-dismiss").addEventListener("click", () => { state.mtDismissed[state.lang] = true; $("#mt-banner").hidden = true; });
   if ($("#clause-search")) $("#clause-search").addEventListener("input", e => { state.search = e.target.value; renderClauses(); });
-  if ($("#expand-all")) $("#expand-all").addEventListener("click", () => $$("#clauses > li details").forEach(d => { d.open = true; }));
+  if ($("#expand-all")) $("#expand-all").addEventListener("click", () => { renderClauses(true); $$("#clauses > li details").forEach(d => { d.open = true; }); });
   if ($("#collapse-all")) $("#collapse-all").addEventListener("click", () => $$("#clauses > li details").forEach(d => { d.open = false; }));
   if ($("#next-flagged")) $("#next-flagged").addEventListener("click", () => {
     const flagged = $$("#clauses > li.has-flags");
@@ -1288,14 +1321,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     item.scrollIntoView({ block: "center" });
   });
   $$("[data-action=restart]").forEach(b => b.addEventListener("click", restart));
-  $("#copy").addEventListener("click", async () => { await copy(state.shareText || ""); $("#copy").textContent = t("copied"); setTimeout(() => { $("#copy").textContent = t("copy_questions"); }, 1500); });
-  if ($("#copy-priorities")) {
-    $("#copy-priorities").addEventListener("click", async () => {
-      await copy(state.priorityText || state.shareText || "");
-      $("#copy-priorities").textContent = t("copied");
-      setTimeout(() => { $("#copy-priorities").textContent = t("copy_priorities"); }, 1500);
-    });
-  }
+  const setBtnCopy = (btn, key, fn) => btn && btn.addEventListener("click", async () => { await copy(fn()); btn.textContent = t("copied"); setTimeout(() => { btn.textContent = t(key); }, 1500); });
+  setBtnCopy($("#copy"), "copy_questions", () => state.shareText || "");
+  setBtnCopy($("#copy-priorities"), "copy_priorities", () => state.priorityText || state.shareText || "");
   $("#ask").addEventListener("submit", ask);
   if ($("#myth-form")) $("#myth-form").addEventListener("submit", checkMyth);
   if ($("#cancel-job")) $("#cancel-job").addEventListener("click", cancelJob);
@@ -1346,6 +1374,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     selectTab("photos");
   }
   loadMythChips();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   await checkHealth();
   state.healthTimer = setInterval(checkHealth, 15000);
   if (window.location.pathname.endsWith("/evidence")) {

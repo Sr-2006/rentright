@@ -211,5 +211,7 @@
   "full_print_report": "പൂർണ്ണ പ്രിന്റ് റിപ്പോർട്ട്",
   "large_print_report": "വലിയ അച്ചടി (150%)",
   "email_myself": "എനിക്ക് ഇമെയിൽ ചെയ്യുക",
-  "copy_priorities": "മുൻഗണനാ പട്ടിക പകർത്തുക"
+  "copy_priorities": "മുൻഗണനാ പട്ടിക പകർത്തുക",
+  "skip_to_main": "പ്രധാന ഉള്ളടക്കത്തിലേക്ക് പോകുക",
+  "offline_shell_msg": "RentRight നിങ്ങളുടെ ലാപ്‌ടോപ്പിൽ പ്രവർത്തിക്കുന്നില്ല. run.ps1 (Windows) അല്ലെങ്കിൽ ./run.sh (macOS/Linux) ഉപയോഗിച്ച് ആരംഭിക്കുക."
 }
