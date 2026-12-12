@@ -104,6 +104,7 @@
         <button type="button" class="count noting" data-filter="noting"><b id="n-noting">0</b><span data-t="worth_noting"></span></button>
         <button type="button" class="count standard" data-filter="all"><b id="n-standard">0</b><span data-t="look_standard"></span></button>
       </div>
+      <p id="n-attention-pending" class="muted" hidden></p>
       <p id="gate" class="gate"></p>
       <p id="n-notes" class="muted"></p>
       <ul id="problems" class="problems"></ul>
@@ -163,6 +164,14 @@
 <dialog id="pageview">
   <form method="dialog">
     <div class="pagewrap"><img id="page-img" alt=""><div id="page-marks"></div></div>
+    <button class="btn" data-t="close"></button>
+  </form>
+</dialog>
+
+<dialog id="legend" aria-labelledby="legend-title">
+  <form method="dialog">
+    <h3 id="legend-title" data-t="legend_title"></h3>
+    <dl id="legend-body" class="facts"></dl>
     <button class="btn" data-t="close"></button>
   </form>
 </dialog>

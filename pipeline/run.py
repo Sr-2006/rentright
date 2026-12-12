@@ -26,6 +26,7 @@ from .models import Flag, GateInput, GateStatus
 from .report import (
     GATE_TEXT,
     LABEL_TEXT,
+    PENDING_VERIFICATION_NOTE,
     SEVERITY,
     ClauseOut,
     Explanation,
@@ -36,6 +37,7 @@ from .report import (
     Report,
     Summary,
     citation,
+    label_text_for,
     now,
     status_for,
 )
@@ -93,6 +95,9 @@ def _summary_for(out_clauses: list[ClauseOut]) -> Summary:
     body = [c for c in out_clauses if c.kind == "clause"]
     return Summary(
         attention=sum(c.status == "attention" for c in body),
+        attention_pending=sum(
+            c.status == "attention" and any(f.verification_pending for f in c.flags) for c in body
+        ),
         noting=sum(c.status == "noting" for c in body),
         standard=sum(c.status in ("standard", "note") for c in body),
         notes=sum(len(c.notes) for c in body),
@@ -225,10 +230,14 @@ def _analyse_inner(
             continue
         clause = by_index.get(f.clause_index)
         ex = explain(f, clause.text if clause else None, None)
+        cites = [citation(e) for e in f.entry_ids]
+        ltext, pending = label_text_for(f.label, cites)
         partial_flags.setdefault(f.clause_index, []).append(FlagOut(
-            label=f.label, label_text=LABEL_TEXT[f.label], severity=SEVERITY[f.label], source=f.source,
-            message=f.message, citations=[citation(e) for e in f.entry_ids],
+            label=f.label, label_text=ltext, severity=SEVERITY[f.label], source=f.source,
+            message=f.message, citations=cites,
             explanation=Explanation(**ex.__dict__), evidence=f.evidence, span=f.span, doc_span=None,
+            verification_pending=pending,
+            verification_note=(PENDING_VERIFICATION_NOTE if pending else None),
         ))
     if on_partial:
         partial_clauses = _build_clauses(clauses, partial_flags, notes_by_clause, masked, review)
@@ -276,10 +285,14 @@ def _analyse_inner(
         doc_span = None
         if f.span and clause and clause.original_text is None:
             doc_span = (masked.to_original(clause.start + f.span[0]), masked.to_original(clause.start + f.span[1]))
+        cites = [citation(e) for e in f.entry_ids]
+        ltext, pending = label_text_for(f.label, cites)
         flags_by_clause.setdefault(f.clause_index, []).append(FlagOut(
-            label=f.label, label_text=LABEL_TEXT[f.label], severity=SEVERITY[f.label], source=f.source,
-            message=f.message, citations=[citation(e) for e in f.entry_ids],
-            explanation=Explanation(**ex.__dict__), evidence=f.evidence, span=f.span, doc_span=doc_span))
+            label=f.label, label_text=ltext, severity=SEVERITY[f.label], source=f.source,
+            message=f.message, citations=cites,
+            explanation=Explanation(**ex.__dict__), evidence=f.evidence, span=f.span, doc_span=doc_span,
+            verification_pending=pending,
+            verification_note=(PENDING_VERIFICATION_NOTE if pending else None)))
         done += 1
         report_progress("checking_law", done, total)
 

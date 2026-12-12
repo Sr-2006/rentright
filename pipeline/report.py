@@ -14,6 +14,27 @@ LABEL_TEXT = {
     "DEPARTS_FROM_LEGAL_DEFAULT": "Differs from the legal default",
     "DEPARTS_FROM_BENCHMARK": "Differs from the model-law benchmark",
 }
+LABEL_TEXT_PENDING = {
+    "CONFLICTS_WITH_BINDING_LAW": "May conflict with law (lawyer check pending)",
+    "ONE_SIDED_VS_REFERENCE": "One-sided (lawyer check pending)",
+    "DEPARTS_FROM_LEGAL_DEFAULT": "May differ from the legal default (lawyer check pending)",
+    "DEPARTS_FROM_BENCHMARK": "Differs from the model-law benchmark (lawyer check pending)",
+}
+PENDING_VERIFICATION_NOTE = "We have not yet had this provision checked by a lawyer."
+LABEL_LEGEND = {
+    "CONFLICTS_WITH_BINDING_LAW": (
+        "Does not match a binding rule in the law set that parties cannot override by agreement."
+    ),
+    "ONE_SIDED_VS_REFERENCE": (
+        "Unusual or lopsided compared with a fairness reference pattern; not a statute rule."
+    ),
+    "DEPARTS_FROM_LEGAL_DEFAULT": (
+        "Differs from a default rule in the law that the parties are allowed to change in writing."
+    ),
+    "DEPARTS_FROM_BENCHMARK": (
+        "Differs from the national Model Tenancy Act benchmark, which Karnataka has not adopted."
+    ),
+}
 SEVERITY = {"CONFLICTS_WITH_BINDING_LAW": 3, "ONE_SIDED_VS_REFERENCE": 2,
             "DEPARTS_FROM_LEGAL_DEFAULT": 1, "DEPARTS_FROM_BENCHMARK": 1}
 GATE_TEXT = {
@@ -53,6 +74,8 @@ class FlagOut(BaseModel):
     evidence: str | None = None
     span: tuple[int, int] | None = None       # within the clause text shown
     doc_span: tuple[int, int] | None = None   # within the original document (for page highlights)
+    verification_pending: bool = False
+    verification_note: str | None = None
 
 
 class NoteOut(BaseModel):
@@ -102,6 +125,7 @@ class GateOut(BaseModel):
 
 class Summary(BaseModel):
     attention: int
+    attention_pending: int = 0
     noting: int
     standard: int
     notes: int
@@ -135,6 +159,11 @@ def citation(entry_id: str) -> Citation:
     url = e["source_url"][0] if isinstance(e["source_url"], list) else e["source_url"]
     return Citation(id=entry_id, kind="law", title=f"{e['act']}, {e['section']}", source_url=url,
                     verify=bool(e.get("review_required")), has_text=(LAW_TEXT_DIR / f"{entry_id}.md").exists())
+
+
+def label_text_for(label: str, citations: list[Citation]) -> tuple[str, bool]:
+    pending = any(ci.verify for ci in citations)
+    return (LABEL_TEXT_PENDING[label] if pending else LABEL_TEXT[label]), pending
 
 
 def status_for(flags: list[FlagOut], notes: list[NoteOut]) -> str:

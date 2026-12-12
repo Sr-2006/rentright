@@ -139,6 +139,11 @@ function renderReport() {
   $("#n-attention").textContent = r.summary.attention;
   $("#n-noting").textContent = r.summary.noting;
   $("#n-standard").textContent = r.summary.standard;
+  const ap = $("#n-attention-pending");
+  if (ap) {
+    ap.hidden = !r.summary.attention_pending;
+    if (r.summary.attention_pending) ap.textContent = t("attention_pending_note", { n: r.summary.attention_pending });
+  }
   $("#gate").textContent = r.gate.text;
   $("#n-notes").textContent = r.summary.notes ? t("vague_notes", { n: r.summary.notes }) : "";
   const probs = [...(state.warnings || []), ...r.problems];
@@ -220,7 +225,8 @@ function docText(c) {
 function flagBlock(c, f, j) {
   const boxes = state.data.boxes[`f${c.index}-${j}`] || state.data.boxes[`c${c.index}`];
   return el("div", { class: "flag" },
-    el("span", { class: `label ${f.label}`, text: f.label_text }),
+    el("button", { type: "button", class: `label ${f.label}`, text: f.label_text, onclick: () => openLegend() }),
+    f.verification_pending ? el("p", { class: "muted", text: f.verification_note || t("pending_lawyer_note") }) : null,
     el("h4", { text: t("what") }), el("p", { text: f.explanation.what_it_says }),
     el("h4", { text: t("why") }), el("p", { text: f.explanation.why_it_matters }),
     el("h4", { text: t("ask") }), el("p", { class: "ask-q", text: f.explanation.ask }),
@@ -264,6 +270,25 @@ async function openLaw(ci) {
     src.hidden = false;
     src.href = r.source_url;
   }
+}
+
+function openLegend() {
+  const keys = [
+    "CONFLICTS_WITH_BINDING_LAW",
+    "ONE_SIDED_VS_REFERENCE",
+    "DEPARTS_FROM_LEGAL_DEFAULT",
+    "DEPARTS_FROM_BENCHMARK",
+  ];
+  const dl = $("#legend-body");
+  if (dl) {
+    const items = [];
+    for (const k of keys) {
+      items.push(el("dt", { text: k }), el("dd", { text: t(`legend_${k}`) }));
+    }
+    dl.replaceChildren(...items);
+  }
+  const dlg = $("#legend");
+  if (dlg) dlg.showModal();
 }
 
 function showPage(boxes) {

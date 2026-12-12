@@ -21,3 +21,6 @@
 - **WP-00**: Added `.pytest_cache/` and `.ruff_cache/` to `.gitignore`.
 - **WP-00**: Installed `playwright` (and Chromium cache exists in `%LOCALAPPDATA%\ms-playwright`) and `axe-playwright-python`; pinned `hypothesis>=6.100,<6.140` because `hypothesis>=6.140` ships a compiled `_native` `.pyd` blocked by Windows App Control on this machine.
 - **WP-00**: Updated `tests/test_api.py::test_failed_job_still_deletes_uploads` to accept the missing-Tesseract error when `tesseract_available()` is False (while still asserting upload directory deletion), keeping `"No readable"` asserted whenever Tesseract is present.
+- **WP-02**: Updated `tests/test_api.py::test_rejects_bad_requests` for invalid `area="mars"` from 400 to 422 per WP-02 (`AnalyzeRequest` returns 422 with `field`).
+- **WP-05**: Updated `tests/test_api.py::test_failed_job_still_deletes_uploads` to read `s["error"]["message"]` per WP-05 structured job error shape.
+- **WP-11**: Updated `tests/test_i18n.py::TestReportTranslation` expectations for Clause 7 (`CA-74`, `review_required: true`) from `"Conflicts with law"` to `"May conflict with law (lawyer check pending)"` per WP-11 / F-15.

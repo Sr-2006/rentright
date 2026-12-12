@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent
 _GLOSSARY = json.loads((ROOT / "glossary.json").read_text(encoding="utf-8"))
 TERMS: dict[str, dict[str, str]] = _GLOSSARY["terms"]
 LABELS: dict[str, dict[str, str]] = _GLOSSARY["labels"]
+PENDING_LABELS: dict[str, dict[str, str]] = _GLOSSARY.get("pending_labels", {})
 SHARE_HEADING: dict[str, str] = _GLOSSARY["share_sheet_heading"]
 REVIEWED: dict[str, bool] = _GLOSSARY["_meta"]["reviewed"]
 
@@ -94,7 +95,7 @@ def split_sentences(text: str) -> list[str]:
 
 
 def label_for(label_text: str, lang: str) -> str:
-    return LABELS.get(label_text, {}).get(lang, label_text)
+    return LABELS.get(label_text, {}).get(lang) or PENDING_LABELS.get(label_text, {}).get(lang, label_text)
 
 
 class BaseTranslator:
@@ -180,6 +181,8 @@ class BaseTranslator:
         for f in r.agreement_flags + [f for c in r.clauses for f in c.flags]:
             f.label_text = label_for(f.label_text, lang)
             f.message = t(f.message)
+            if getattr(f, "verification_note", None):
+                f.verification_note = t(f.verification_note)
             f.explanation.what_it_says = t(f.explanation.what_it_says)
             f.explanation.why_it_matters = t(f.explanation.why_it_matters)
             f.explanation.ask = t(f.explanation.ask)

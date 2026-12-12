@@ -103,5 +103,12 @@
   "new_check": "Check another agreement",
   "translation_unavailable": "{lang} translation is not set up on this laptop, so the report is in English.",
   "footer": "Information, not legal advice. Free legal aid: District Legal Services Authority. Your files are deleted after the check.",
-  "close": "Close"
+  "close": "Close",
+  "legend_title": "What each label means",
+  "legend_CONFLICTS_WITH_BINDING_LAW": "Does not match a binding rule in the law set that parties cannot override by agreement.",
+  "legend_ONE_SIDED_VS_REFERENCE": "Unusual or lopsided compared with a fairness reference pattern; not a statute rule.",
+  "legend_DEPARTS_FROM_LEGAL_DEFAULT": "Differs from a default rule in the law that the parties are allowed to change in writing.",
+  "legend_DEPARTS_FROM_BENCHMARK": "Differs from the national Model Tenancy Act benchmark, which Karnataka has not adopted.",
+  "pending_lawyer_note": "We have not yet had this provision checked by a lawyer.",
+  "attention_pending_note": "{n} of these depend on provisions awaiting verification"
 }

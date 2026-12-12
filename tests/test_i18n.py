@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 
 from i18n.languages import LANGUAGES, TRANSLATED, detect
-from i18n.translate import (LABELS, SHARE_HEADING, TERMS, BaseTranslator, FakeTranslator, glossary_misses, protect,
-                            restore)
+from i18n.translate import (LABELS, PENDING_LABELS, SHARE_HEADING, TERMS, BaseTranslator, FakeTranslator,
+                            glossary_misses, protect, restore)
 from pipeline.llm.fake import FakeLLM
 from pipeline.run import Answers, analyse
 from tests.fixtures.sample_llm import responder
@@ -175,7 +175,7 @@ class TestReportTranslation(unittest.TestCase):
                         current_year=2026)
             self.assertEqual(r.language, code)
             f = next(f for c in r.clauses for f in c.flags if f.label == "CONFLICTS_WITH_BINDING_LAW")
-            self.assertEqual(f.label_text, LABELS["Conflicts with law"][code], code)
+            self.assertEqual(f.label_text, PENDING_LABELS["May conflict with law (lawyer check pending)"][code], code)
             self.assertTrue(f.explanation.ask.startswith(f"[{LANGUAGES[code].native_name}]"), code)
             # citations are never translated
             self.assertEqual(f.citations[0].title, "Indian Contract Act, 1872, s.74")
@@ -189,7 +189,7 @@ class TestReportTranslation(unittest.TestCase):
                     current_year=2026)
         self.assertEqual(r.language, "en")
         f = next(f for c in r.clauses for f in c.flags if f.label == "CONFLICTS_WITH_BINDING_LAW")
-        self.assertEqual(f.label_text, "Conflicts with law")
+        self.assertEqual(f.label_text, "May conflict with law (lawyer check pending)")
 
 
 class ScriptToEnglish(FakeTranslator):
