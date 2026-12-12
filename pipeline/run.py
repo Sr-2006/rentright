@@ -19,6 +19,7 @@ from . import rules
 from .categorise import BATCH as CAT_BATCH
 from .categorise import categorise
 from .dates import build_key_dates
+from .doctype import classify_document, detect_missing_pages
 from .explain import explain
 from .extract import extract
 from .gaps import detect_gaps
@@ -177,7 +178,13 @@ def _analyse_inner(
     check_stop()
     report_progress("finding_clauses", 0, 1)
 
+    from .doctype import NotRentalDocumentError
+
     masked = mask(text)
+    doc_check = classify_document(masked.text)
+    if doc_check.doc_type == "not_rental":
+        raise NotRentalDocumentError(doc_check.likely_kind, doc_check.banner)
+    missing_pages_warn = detect_missing_pages(masked.text)
     clauses = split(masked.text, llm)
     on_translation = False
     source = detect_language(masked.text)
@@ -362,6 +369,10 @@ def _analyse_inner(
             money=list(money_view.lines), money_note=money_view.note,
             dates=list(date_events),
             myths=list(myth_cards),
+            priorities=[],
+            doc_type=doc_check.doc_type,
+            doc_type_banner=doc_check.banner,
+            missing_pages_warnings=list(missing_pages_warn),
             problems=list(problems), analysed_on_translation=on_translation,
             partial=True, masking_counts=dict(masked.counts),
             model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
@@ -472,6 +483,9 @@ def _analyse_inner(
                     myths=myth_cards,
                     fact_sources=dict(sources),
                     priorities=priorities,
+                    doc_type=doc_check.doc_type,
+                    doc_type_banner=doc_check.banner,
+                    missing_pages_warnings=list(missing_pages_warn),
                     receipt=receipt,
                     problems=problems,
                     analysed_on_translation=on_translation,

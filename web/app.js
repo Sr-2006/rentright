@@ -602,6 +602,18 @@ function renderReport() {
     db.hidden = !r.degraded_banner;
     db.textContent = r.degraded_banner || "";
   }
+  const dtb = $("#doctype-banner");
+  if (dtb) {
+    dtb.hidden = !r.doc_type_banner;
+    dtb.textContent = r.doc_type_banner || "";
+  }
+  const mpb = $("#missing-pages-banner");
+  const mpl = $("#missing-pages-list");
+  if (mpb && mpl) {
+    const mp = r.missing_pages_warnings || [];
+    mpb.hidden = !mp.length;
+    mpl.replaceChildren(...mp.map(w => el("li", { text: w })));
+  }
   $("#n-attention").textContent = r.summary.attention;
   $("#n-noting").textContent = r.summary.noting;
   $("#n-standard").textContent = r.summary.standard;

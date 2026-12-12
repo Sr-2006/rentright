@@ -241,6 +241,9 @@ class Report(BaseModel):
     edited_facts: list[dict] = []
     priorities: list[PriorityItem] = []
     en_clauses: list[dict] = []
+    doc_type: str = "rental_agreement"
+    doc_type_banner: str | None = None
+    missing_pages_warnings: list[str] = []
     receipt: SafetyReceipt | None = None
     problems: list[str] = []
     analysed_on_translation: bool = False

@@ -199,6 +199,10 @@ class BaseTranslator:
                 item["message"] = t(item["message"])
         if getattr(r, "degraded_banner", None):
             r.degraded_banner = t(r.degraded_banner)
+        if getattr(r, "doc_type_banner", None):
+            r.doc_type_banner = t(r.doc_type_banner)
+        if getattr(r, "missing_pages_warnings", None):
+            r.missing_pages_warnings = [t(w) for w in r.missing_pages_warnings]
         if getattr(r, "degraded_reasons", None):
             r.degraded_reasons = [t(x) for x in r.degraded_reasons]
         r.problems = [t(p) for p in r.problems]

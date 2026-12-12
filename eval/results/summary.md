@@ -1,6 +1,6 @@
 # RentRight Evaluation Summary (mode=fake, provider=fake, model=fake)
 
-- Date: 2026-12-12T11:17:00Z
+- Date: 2026-12-12T12:03:16Z
 - Lawset version: `f0ba74379168 (2026-10-17; as amended to Karnataka Act 07 of 2026)`
 - Agreements evaluated: 24
 - Overall hard gates passed: **True**
@@ -39,4 +39,4 @@
 - Masking recall: 1.0
 - Clean FP per 100 clauses: 0.0
 - Translation token integrity: 1.0
-- Median / Mean seconds: 0.171s / 0.184s
+- Median / Mean seconds: 0.149s / 0.166s

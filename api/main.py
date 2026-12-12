@@ -494,7 +494,8 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
     except LLMUnavailable as e:
         job.status, job.error_code, job.error = "failed", "llm_unavailable", f"The local model is not available: {e}"
     except (LLMError, ValueError, RuntimeError) as e:
-        job.status, job.error_code, job.error = "failed", "job_failed", str(e)
+        code = getattr(e, "code", None) or "job_failed"
+        job.status, job.error_code, job.error = "failed", code, str(e)
     except Exception as e:  # never leak a stack trace to the phone
         log.exception("job %s failed", job.id)
         job.status = "failed"
