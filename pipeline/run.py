@@ -151,6 +151,11 @@ def analyse(text: str, answers: Answers, llm, translator=None, language: str = "
                            "calls": getattr(llm, "calls", 0), "dropped_flags": dropped})
     if answers.area == "other":
         report.scope_note = SCOPE_NOTE
+    cloud_llm = getattr(llm, "provider", "") == "gemini"
+    cloud_tr = getattr(translator, "name", "") == "gemini"
+    if cloud_llm or cloud_tr:
+        report.cloud_provider_used = True
+        report.problems.append("Notice: text left this laptop (masked) because a cloud provider was used.")
     if language != "en":
         stage("translating")
         name = get_language(language).english_name

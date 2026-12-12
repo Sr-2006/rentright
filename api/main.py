@@ -29,6 +29,8 @@ from i18n.languages import LANGUAGES
 from i18n.languages import detect as detect_language
 from i18n.translate import SHARE_HEADING
 from pipeline.llm import LLMError, LLMUnavailable, get_client
+from pipeline.llm.cache import CURRENT_JOB_ID, DiskCache
+from pipeline.llm.factory import strict_local_enabled
 from pipeline.report import LAW_TEXT_DIR, citation
 from pipeline.run import Answers, analyse
 
@@ -174,7 +176,8 @@ class AskRequest(BaseModel):
 
 class State:
     def __init__(self, llm=None, translator=None):
-        self.store = JobStore()
+        cache = getattr(llm, "cache", None) if llm is not None else None
+        self.store = JobStore(cache=cache)
         self._llm = llm
         self._translator = translator
         self.translator_error: str | None = None
@@ -263,7 +266,9 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
     def stage(s):
         job.stage = s
     job.status = "running"
+    job.updir = updir
     doc = None
+    tok = CURRENT_JOB_ID.set(job.id)
     try:
         if paths:
             from ingest import read_document
@@ -275,6 +280,7 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
             text = doc.text
         remove_upload_dir(updir)  # the files are no longer needed once read
         updir = None
+        job.updir = None
         if not text or len(text.strip()) < 40:
             raise ValueError("No readable agreement text was found. Try clearer photos or paste the text.")
         report = analyse(text, answers, state.llm, state.translator, "en", on_stage=stage)
@@ -298,11 +304,22 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
         log.exception("job %s failed", job.id)
         job.status, job.error = "failed", f"Something went wrong while reading the agreement ({type(e).__name__})."
     finally:
+        CURRENT_JOB_ID.reset(tok)
         remove_upload_dir(updir)
+        job.updir = None
 
 
 def create_app(llm=None, translator=None) -> Starlette:
+    if strict_local_enabled():
+        llm_prov = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
+        tr_prov = os.getenv("TRANSLATOR", "indictrans2").strip().lower()
+        if (llm is None and llm_prov == "gemini") or (translator is None and tr_prov == "gemini"):
+            raise RuntimeError(
+                "RENTRIGHT_STRICT_LOCAL=1 refuses to start with cloud provider 'gemini'. "
+                "Set RENTRIGHT_STRICT_LOCAL=0 to opt in."
+            )
     state = State(llm, translator)
+    state.store.sweep_orphans(ROOT / ".cache" / "llm")
 
     async def _run_model(fn, *args):
         return await run_in_threadpool(lambda: state.model_pool.submit(fn, *args).result())
@@ -342,6 +359,12 @@ def create_app(llm=None, translator=None) -> Starlette:
             return err(400, f"At most {MAX_FILES} pages.", code="too_many_files", field="files")
         if not files and not text:
             return err(400, "Add photos, a PDF, or paste the agreement text.", code="missing_input")
+        if not state.store.can_accept_preview():
+            return err(
+                503,
+                "Preview memory limit reached (500 MB). Please delete an existing report before starting a new check.",
+                code="preview_memory_limit",
+            )
         try:
             req_data = AnalyzeRequest(
                 area=str(form.get("area") or "bengaluru"),
@@ -442,8 +465,12 @@ def create_app(llm=None, translator=None) -> Starlette:
                              "translator_error": state.translator_error})
 
     async def delete_report(request: Request):
-        ok = state.store.delete(request.path_params["job_id"])
-        return JSONResponse({"deleted": ok})
+        job_id = request.path_params["job_id"]
+        cache = getattr(state._llm, "cache", None)
+        if cache is None and (ROOT / ".cache" / "llm" / "manifest.json").exists():
+            cache = DiskCache(ROOT / ".cache" / "llm")
+        ok, removed = state.store.delete_with_summary(job_id, cache=cache)
+        return JSONResponse({"deleted": ok, "removed": removed})
 
     async def share(request: Request):
         lang = _validated_lang(request.query_params.get("lang"), "en")

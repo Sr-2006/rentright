@@ -121,6 +121,7 @@ class Report(BaseModel):
     notifications_note: str = NOTIFICATIONS_NOTE
     scope_note: str | None = None
     masking_counts: dict[str, int] = {}
+    cloud_provider_used: bool = False
     model: dict = {}
     seconds: float = 0.0
 

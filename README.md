@@ -59,10 +59,18 @@ python -m unittest        # or: pytest
 
 The OCR tests need Tesseract; the browser was checked separately with Playwright.
 
+## Privacy
+
+- **Local by default**: `RENTRIGHT_STRICT_LOCAL=1` refuses cloud providers (`gemini`) unless you explicitly set `RENTRIGHT_STRICT_LOCAL=0`.
+- **Cache off by default**: `LLM_CACHE=off` by default; no model output or quotes are written to `.cache/llm/` unless you turn `LLM_CACHE=on` for development/evaluation (entries expire after `CACHE_TTL_HOURS=24`).
+- **Uploads deleted immediately**: Temporary upload folders are deleted right after pages are read; orphaned folders older than 1 hour are swept on startup.
+- **Previews in memory only**: Page previews stay in RAM only (capped at 500 MB) and expire after `RETENTION_HOURS=24` hours or immediately when you click Delete (`DELETE /api/reports/{id}`).
+- **Masked before any model call**: Personal details are masked before any model (even local Ollama) sees the text. See [docs/PRIVACY.md](docs/PRIVACY.md).
+
 ## Before the demo
 
 - Run `python -m pipeline.warmup` to load the model.
-- Run each demo agreement once beforehand: responses are cached in `.cache/llm/`, so the live demo is fast and repeatable.
+- For offline demo caching only, you may opt in with `LLM_CACHE=on` in `.env` and clear `.cache/llm/` afterwards.
 - Have `data/law_text/` filled for the sections you will show.
 
 ## Build status
