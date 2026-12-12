@@ -126,6 +126,7 @@
       <p data-t="about_body"></p>
       <a class="btn" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
       <a class="btn" href="condition" data-nav="condition" data-t="cond_link"></a>
+      <a class="btn" href="compare" data-nav="compare" data-t="cmp_link"></a>
     </div>
   </section>
 
@@ -368,6 +369,20 @@
     </div>
     <div id="cond-print-sheet" class="block" hidden></div>
   </section>
+
+  <!-- Compare two agreements (WP-28) -->
+  <section id="compare" class="screen" hidden>
+    <h1 id="compare-heading" class="screen-heading" tabindex="-1" data-t="cmp_title"></h1>
+    <form id="compare-form" class="block">
+      <label class="field">Old agreement <textarea id="cmp-old" rows="6"></textarea></label>
+      <label class="field">New agreement <textarea id="cmp-new" rows="6"></textarea></label>
+      <div class="row-tools">
+        <button type="submit" class="btn primary">Compare</button>
+        <button type="button" id="compare-back" class="btn" data-t="back_home"></button>
+      </div>
+    </form>
+    <div id="compare-result" class="block" hidden></div>
+  </section>
 </main>
 
 <dialog id="law" aria-labelledby="law-title">
@@ -413,6 +428,7 @@
 </footer>
 <script src="negotiation.js" defer></script>
 <script src="condition.js" defer></script>
+<script src="compare.js" defer></script>
 <script src="app.js"></script>
 </body>
 </html>

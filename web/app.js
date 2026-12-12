@@ -1226,6 +1226,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $$("[data-nav=evidence]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "evidence"); openEvidence(); }));
   $$("[data-nav=help]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "help"); openHelp(); }));
   $$("[data-nav=condition]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "condition"); show("condition"); window.openCondition?.(); }));
+  $$("[data-nav=compare]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "compare"); show("compare"); window.openCompare?.(); }));
   on("#clear-device", "click", clearAllLocal);
   on("#retry-same", "click", () => submitCore($("#questions")));
   $$("input[name=age]").forEach(r => r.addEventListener("change", () => {
@@ -1314,6 +1315,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   } else if (window.location.pathname.endsWith("/condition")) {
     show("condition");
     await window.openCondition?.();
+  } else if (window.location.pathname.endsWith("/compare")) {
+    show("compare");
+    window.openCompare?.();
   } else if (new URLSearchParams(window.location.search).get("demo") === "1") {
     await runDemoSample();
   }

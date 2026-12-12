@@ -226,5 +226,7 @@
   "neg_copy": "Copy message",
   "neg_whatsapp": "WhatsApp message",
   "cond_link": "Condition record",
-  "cond_title": "Move-in & move-out condition record"
+  "cond_title": "Move-in & move-out condition record",
+  "cmp_link": "Compare renewals",
+  "cmp_title": "Compare old and new agreements"
 }

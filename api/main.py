@@ -877,6 +877,27 @@ def create_app(llm=None, translator=None) -> Starlette:
         )
         return JSONResponse(res)
 
+    async def compare_route(request: Request):
+        from pipeline.compare import compare_reports
+
+        try:
+            body = await request.json()
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
+            return err(400, "Invalid JSON request body.", code="invalid_json")
+        if not isinstance(body, dict):
+            return err(400, "Request body must be a JSON object.", code="invalid_json")
+        old_id = str(body.get("old_job_id") or "")
+        new_id = str(body.get("new_job_id") or "")
+        if not _JOB_ID_RX.fullmatch(old_id) or not _JOB_ID_RX.fullmatch(new_id):
+            return err(422, "Both old_job_id and new_job_id must be valid job ids.", code="validation_error")
+        old_job = state.store.get(old_id)
+        new_job = state.store.get(new_id)
+        if not old_job or not new_job:
+            return err(404, "One or both reports have expired or been deleted.", code="job_not_found")
+        if old_job.status != "done" or new_job.status != "done" or not old_job.report or not new_job.report:
+            return err(409, "Both reports must finish before comparing.", code="not_ready")
+        return JSONResponse(compare_reports(old_job.report, new_job.report))
+
     async def law(request: Request):
         entry_id = request.path_params["entry_id"]
         if not re.fullmatch(r"[A-Za-z0-9-]+", entry_id):
@@ -1132,6 +1153,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/reports/{job_id}/calendar.ics", calendar_ics),
         Route("/api/reports/{job_id}/facts", facts_edit, methods=["POST"]),
         Route("/api/reports/{job_id}/negotiate", negotiate_route, methods=["POST"]),
+        Route("/api/compare", compare_route, methods=["POST"]),
         Route("/api/law/{entry_id}", law),
         Route("/api/coverage", coverage_route),
         Route("/api/myths", myths_list),
@@ -1145,6 +1167,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/evidence", spa_index),
         Route("/help", spa_index),
         Route("/condition", spa_index),
+        Route("/compare", spa_index),
     ]
     if WEB.exists():
         routes.append(Mount("/", StaticFiles(directory=WEB, html=True), name="web"))
