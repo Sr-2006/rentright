@@ -8,3 +8,4 @@ scikit-learn
 playwright
 axe-playwright-python
 pyyaml
+httpx

@@ -12,7 +12,7 @@ dependencies = [
 [project.optional-dependencies]
 translation = ["torch", "transformers>=4.40", "sentencepiece", "IndicTransToolkit"]
 gemini = ["google-genai"]
-dev = ["pytest", "pytest-timeout", "hypothesis>=6.100,<6.140", "icalendar", "ruff", "reportlab", "scikit-learn", "playwright", "axe-playwright-python", "pyyaml"]
+dev = ["pytest", "pytest-timeout", "hypothesis>=6.100,<6.140", "icalendar", "ruff", "reportlab", "scikit-learn", "playwright", "axe-playwright-python", "pyyaml", "httpx"]
 
 [tool.setuptools]
 packages = ["pipeline", "pipeline.llm", "pipeline.prompts", "ingest", "i18n", "api", "eval"]

@@ -2,7 +2,6 @@
 
 Run:  python -m api.main            (serves on 0.0.0.0:8000; phones on the same Wi-Fi can open it)
 """
-import html
 import logging
 import os
 import time
@@ -10,6 +9,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 from starlette.applications import Starlette
+from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
@@ -23,7 +23,39 @@ from pipeline.llm import LLMError, LLMUnavailable, get_client
 from pipeline.report import LAW_TEXT_DIR, citation
 from pipeline.run import Answers, analyse
 
+from .html_builder import esc, html_document, tag
 from .jobs import Job, JobStore, new_upload_dir, remove_upload_dir
+
+CSP_HEADER = (
+    "default-src 'self'; img-src 'self' data: blob:; "
+    "style-src 'self' 'unsafe-inline'; script-src 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+)
+
+
+class SecurityHeadersMiddleware:
+    """Attach CSP, nosniff, referrer policy, and no-store on API responses."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "")
+
+        async def send_wrapper(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Content-Security-Policy"] = CSP_HEADER
+                headers["X-Content-Type-Options"] = "nosniff"
+                headers["Referrer-Policy"] = "no-referrer"
+                if path.startswith("/api/"):
+                    headers["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
 
 log = logging.getLogger("rentright.api")
 ROOT = Path(__file__).resolve().parent.parent
@@ -202,11 +234,21 @@ def create_app(llm=None, translator=None) -> Starlette:
             return err(409, "The report is not ready yet.")
         return job
 
+    def _validated_lang(raw_lang: str | None, default: str) -> str | JSONResponse:
+        lang = default if raw_lang is None else raw_lang
+        if lang not in LANG_CODES:
+            return err(400, f"Language must be one of: {', '.join(LANG_CODES)}.")
+        return lang
+
     async def report(request: Request):
+        lang = _validated_lang(request.query_params.get("lang"), "en")
+        if isinstance(lang, JSONResponse):
+            return lang
         job = _done(request)
         if isinstance(job, JSONResponse):
             return job
-        lang = request.query_params.get("lang", job.language)
+        if request.query_params.get("lang") is None:
+            lang = job.language if job.language in LANG_CODES else "en"
         rep = _report(job, lang)
         return JSONResponse({"report": rep.model_dump(mode="json"), "pages": job.pages, "boxes": job.boxes,
                              "translation_available": state.translator is not None,
@@ -218,18 +260,24 @@ def create_app(llm=None, translator=None) -> Starlette:
         return JSONResponse({"deleted": ok})
 
     async def share(request: Request):
+        lang = _validated_lang(request.query_params.get("lang"), "en")
+        if isinstance(lang, JSONResponse):
+            return lang
         job = _done(request)
         if isinstance(job, JSONResponse):
             return job
-        lang = request.query_params.get("lang", job.language)
+        if request.query_params.get("lang") is None:
+            lang = job.language if job.language in LANG_CODES else "en"
         other = _report(job, lang) if lang != "en" and state.translator else None
         return HTMLResponse(share_sheet(job.report, other, lang))
 
     async def share_text(request: Request):
+        lang = _validated_lang(request.query_params.get("lang"), "en")
+        if isinstance(lang, JSONResponse):
+            return lang
         job = _done(request)
         if isinstance(job, JSONResponse):
             return job
-        lang = request.query_params.get("lang", "en")
         return PlainTextResponse(share_message(_report(job, lang), lang))
 
     async def law(request: Request):
@@ -295,6 +343,7 @@ def create_app(llm=None, translator=None) -> Starlette:
     if WEB.exists():
         routes.append(Mount("/", StaticFiles(directory=WEB, html=True), name="web"))
     app = Starlette(routes=routes)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.state.rr = state
     return app
 
@@ -319,43 +368,55 @@ def share_message(report, lang: str = "en") -> str:
 
 def share_sheet(en, other=None, lang: str = "en") -> str:
     """A one-page printable question list, in English and optionally one other language."""
+    if lang not in LANG_CODES:
+        raise ValueError(f"Unsupported language: {lang!r}")
     rows = []
     other_flags = list(_flagged(other)) if other else []
     for i, (c, f) in enumerate(_flagged(en)):
         of = other_flags[i][1] if i < len(other_flags) else None
-        where = f"Clause {html.escape(c.number or str(c.index))}" if c else "Whole agreement"
-        cites = "; ".join(html.escape(x.title) for x in f.citations if x.kind == "law")
-        rows.append(
-            f"<li><p class='meta'>{where} · {html.escape(f.label_text)}"
-            f"{' / ' + html.escape(of.label_text) if of else ''}</p>"
-            f"<p class='q'>{html.escape(f.explanation.ask)}</p>"
-            f"{f'<p class=q lang={lang}>' + html.escape(of.explanation.ask) + '</p>' if of else ''}"
-            f"{'<p class=cite>' + cites + '</p>' if cites else ''}</li>")
+        where = f"Clause {c.number or c.index}" if c else "Whole agreement"
+        meta = f"{where} · {f.label_text}" + (f" / {of.label_text}" if of else "")
+        parts = [
+            tag("p", meta, class_="meta"),
+            tag("p", f.explanation.ask, class_="q"),
+        ]
+        if of:
+            parts.append(tag("p", of.explanation.ask, class_="q", lang=lang))
+        cites = "; ".join(x.title for x in f.citations if x.kind == "law")
+        if cites:
+            parts.append(tag("p", cites, class_="cite"))
+        rows.append(tag("li", "".join(parts), raw=True))
     k = en.key_facts
 
     def money(v):
         return f"Rs. {v:,.0f}" if v else "not stated"
+
     facts = (f"Rent {money(k.monthly_rent)} · Deposit {money(k.deposit)}"
              f"{f' ({k.deposit_months:g} months)' if k.deposit_months else ''}"
              f"{f' · Lock-in {k.lock_in_months} months' if k.lock_in_months else ''}")
     heading = SHARE_HEADING.get(lang) if other else None
     scope = en.scope_note or ""
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Ask before signing</title>
-<style>
-body{{font-family:"Noto Sans","Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Telugu","Noto Sans Tamil","Noto Sans Malayalam",Arial,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#1a1a1a}}
-h1{{font-size:22px;margin:0 0 4px}} .sub{{color:#555;margin:0 0 16px}} ol{{padding-left:20px}}
-li{{margin:0 0 14px}} .meta{{font-size:13px;color:#555;margin:0}} .q{{margin:2px 0;font-size:16px}}
-.cite{{font-size:12px;color:#2f5597;margin:2px 0}} footer{{font-size:12px;color:#555;border-top:1px solid #ddd;padding-top:8px}}
-button{{font-size:15px;padding:8px 14px}} @media print{{button{{display:none}}}}
-</style></head><body>
-<h1>Ask before signing</h1>
-{f'<p class="sub" lang="{lang}">' + html.escape(heading) + '</p>' if heading else ''}
-<p class="sub">{html.escape(facts)}</p>
-<ol>{''.join(rows) or '<li>No questions: nothing was flagged.</li>'}</ol>
-<footer>{html.escape(scope + (' ' if scope else '') + en.disclaimer)}{('<br><span lang=' + lang + '>' + html.escape(other.disclaimer) + '</span>') if other else ''}</footer>
-<p><button onclick="window.print()">Print / save as PDF</button></p>
-</body></html>"""
+    body_parts = [tag("h1", "Ask before signing")]
+    if heading:
+        body_parts.append(tag("p", heading, class_="sub", lang=lang))
+    body_parts.append(tag("p", facts, class_="sub"))
+    body_parts.append(tag("ol", "".join(rows) or tag("li", "No questions: nothing was flagged."), raw=True))
+    footer_inner = esc(scope + (" " if scope else "") + en.disclaimer)
+    if other:
+        footer_inner += "<br>" + tag("span", other.disclaimer, lang=lang)
+    body_parts.append(tag("footer", footer_inner, raw=True))
+    body_parts.append(tag("p", tag("button", "Print / save as PDF", type="button", id="print-btn"), raw=True))
+    style = (
+        'body{font-family:"Noto Sans","Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Telugu",'
+        '"Noto Sans Tamil","Noto Sans Malayalam",Arial,sans-serif;max-width:720px;margin:24px auto;'
+        "padding:0 16px;color:#1a1a1a}"
+        "h1{font-size:22px;margin:0 0 4px}.sub{color:#555;margin:0 0 16px}ol{padding-left:20px}"
+        "li{margin:0 0 14px}.meta{font-size:13px;color:#555;margin:0}.q{margin:2px 0;font-size:16px}"
+        ".cite{font-size:12px;color:#2f5597;margin:2px 0}footer{font-size:12px;color:#555;"
+        "border-top:1px solid #ddd;padding-top:8px}button{font-size:15px;padding:8px 14px}"
+        "@media print{button{display:none}}"
+    )
+    return html_document("Ask before signing", "".join(body_parts), lang="en", style=style, scripts=("/print.js",))
 
 
 def main():
