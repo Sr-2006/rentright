@@ -21,11 +21,13 @@ from .explain import explain
 from .extract import extract
 from .judge import judge_all
 from .lawset import compute_lawset_version
+from .llm import LLMUnavailable
 from .masking import mask
 from .models import Flag, GateInput, GateStatus
+from .offline_facts import extract_offline_facts
 from .report import (
+    DEGRADED_BANNER,
     GATE_TEXT,
-    LABEL_TEXT,
     PENDING_VERIFICATION_NOTE,
     SEVERITY,
     ClauseOut,
@@ -190,11 +192,21 @@ def _analyse_inner(
         done += 1
         report_progress("finding_clauses", done, total)
 
-    review = set(categorise(clauses, llm, on_batch=_on_batch))
+    degraded_reasons: list[str] = []
+    review = set(categorise(clauses, llm, on_batch=_on_batch, degraded_out=degraded_reasons))
 
     check_stop()
     report_progress("checking_law", done, total)
-    terms, sources, extract_problems = extract(clauses, llm)
+    offline = extract_offline_facts(clauses)
+    try:
+        if degraded_reasons:
+            raise LLMUnavailable(degraded_reasons[-1])
+        terms, sources, extract_problems = extract(clauses, llm)
+    except LLMUnavailable as e:
+        if not degraded_reasons:
+            degraded_reasons.append(str(e) or "model unavailable")
+        terms, sources = offline.terms, offline.sources
+        extract_problems = ["Key terms were read using offline pattern matching because the model was unavailable."]
     problems += extract_problems
     done += 1
     report_progress("checking_law", done, total)
@@ -205,6 +217,28 @@ def _analyse_inner(
     rent_source = "typed" if typed_rent is not None else ("agreement" if agree_rent is not None else "none")
     rent_conflict: dict | None = None
     confirm_items: list[dict] = []
+    if not degraded_reasons:
+        for fname in (
+            "monthly_rent", "deposit", "term_months", "lock_in_months",
+            "tenant_notice_days", "landlord_notice_days", "escalation_pct", "brokerage",
+        ):
+            mv = getattr(terms, fname)
+            pv = getattr(offline.terms, fname)
+            if mv is None or pv is None:
+                continue
+            disagree = (
+                abs(float(mv) - float(pv)) / max(abs(float(pv)), 1.0) > 0.05
+                if fname in {"monthly_rent", "deposit", "brokerage", "escalation_pct"}
+                else mv != pv
+            )
+            if disagree:
+                confirm_items.append({
+                    "field": fname,
+                    "reason": "model_vs_pattern",
+                    "model_value": mv,
+                    "pattern_value": pv,
+                    "message": f"Model read {mv} for {fname}, while pattern found {pv}. Please confirm.",
+                })
     if (
         typed_rent is not None
         and agree_rent is not None
@@ -274,6 +308,9 @@ def _analyse_inner(
         partial_clauses = _build_clauses(clauses, partial_flags, notes_by_clause, masked, review)
         partial_rep = Report(
             created_at=now(), language="en",
+            mode=("degraded" if degraded_reasons else "full"),
+            degraded_reasons=list(degraded_reasons),
+            degraded_banner=(DEGRADED_BANNER if degraded_reasons else None),
             gate=gate_out, which_law=which_law, rent_conflict=rent_conflict, confirm_items=list(confirm_items),
             summary=_summary_for(partial_clauses), key_facts=_key_facts_for(terms),
             clauses=partial_clauses, agreement_flags=partial_flags.get(None, []),
@@ -291,7 +328,12 @@ def _analyse_inner(
         done += 1
         report_progress("checking_law", done, total)
 
-    llm_flags, judge_review = judge_all(clauses, g.status, llm, on_clause=_on_judge_clause)
+    if degraded_reasons:
+        llm_flags, judge_review = [], set()
+    else:
+        llm_flags, judge_review = judge_all(
+            clauses, g.status, llm, on_clause=_on_judge_clause, degraded_out=degraded_reasons,
+        )
     review |= set(judge_review)
 
     ruled = {(f.clause_index, e) for f in rule_flags for e in f.entry_ids}
@@ -312,7 +354,12 @@ def _analyse_inner(
     for f in valid_flags:
         check_stop()
         clause = by_index.get(f.clause_index)
-        ex = explain(f, clause.text if clause else None, llm if f.source == "llm" else None)
+        use_llm_explain = llm if (f.source == "llm" and not degraded_reasons) else None
+        try:
+            ex = explain(f, clause.text if clause else None, use_llm_explain)
+        except LLMUnavailable as e:
+            degraded_reasons.append(str(e) or "model unavailable")
+            ex = explain(f, clause.text if clause else None, None)
         doc_span = None
         if f.span and clause and clause.original_text is None:
             doc_span = (masked.to_original(clause.start + f.span[0]), masked.to_original(clause.start + f.span[1]))
@@ -331,7 +378,11 @@ def _analyse_inner(
     if review:
         problems.append(f"{len(review)} clause(s) could not be checked automatically; read them yourself.")
 
+    mode = "degraded" if degraded_reasons else "full"
     report = Report(created_at=now(), language="en",
+                    mode=mode,
+                    degraded_reasons=degraded_reasons,
+                    degraded_banner=(DEGRADED_BANNER if mode == "degraded" else None),
                     gate=gate_out, which_law=which_law, rent_conflict=rent_conflict, confirm_items=confirm_items,
                     summary=_summary_for(out_clauses), key_facts=_key_facts_for(terms), clauses=out_clauses,
                     agreement_flags=flags_by_clause.get(None, []), problems=problems,

@@ -6,7 +6,8 @@ from typing import Literal
 from pydantic import BaseModel
 
 from . import prompts
-from .llm import NeedsManualReview
+from .llm import LLMUnavailable, NeedsManualReview
+from .offline_facts import categorise_by_lexicon
 from .runtime import check_stop
 from .splitter import Clause, format_clauses
 
@@ -32,6 +33,7 @@ def categorise(
     clauses: list[Clause],
     llm,
     on_batch: Callable[[int, int], None] | None = None,
+    degraded_out: list[str] | None = None,
 ) -> list[int]:
     """Set clause.category in place. Returns indexes that need manual review."""
     review: list[int] = []
@@ -45,6 +47,15 @@ def categorise(
         version, system, user = prompts.render("categorise", clauses=format_clauses(batch))
         try:
             out = llm.generate_json("categorise", version, system, user, CategoriseOut)
+        except LLMUnavailable as e:
+            if degraded_out is None:
+                raise
+            log.warning("model unavailable during categorisation; using keyword lexicon: %s", e)
+            degraded_out.append("Model unavailable during clause categorisation; used keyword lexicon.")
+            categorise_by_lexicon(todo[i:])
+            if on_batch:
+                on_batch(total_batches, total_batches)
+            break
         except NeedsManualReview as e:
             log.warning("categorisation failed for a batch: %s", e)
             review += [c.index for c in batch]

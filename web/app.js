@@ -136,6 +136,11 @@ function fmtDate(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString(LO
 
 function renderReport() {
   const r = state.data.report;
+  const db = $("#degraded-banner");
+  if (db) {
+    db.hidden = !r.degraded_banner;
+    db.textContent = r.degraded_banner || "";
+  }
   $("#n-attention").textContent = r.summary.attention;
   $("#n-noting").textContent = r.summary.noting;
   $("#n-standard").textContent = r.summary.standard;

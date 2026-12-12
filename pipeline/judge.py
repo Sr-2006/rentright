@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from . import prompts
 from .lawset import LawSet, ReferenceSet, default_lawset, default_refset
-from .llm import NeedsManualReview
+from .llm import LLMUnavailable, NeedsManualReview
 from .models import Flag, GateStatus
 from .runtime import check_stop
 from .splitter import Clause
@@ -110,6 +110,7 @@ def judge_all(
     gate: GateStatus,
     llm,
     on_clause: Callable[[Clause], None] | None = None,
+    degraded_out: list[str] | None = None,
 ) -> tuple[list[Flag], list[int]]:
     flags, review = [], []
     for c in clauses:
@@ -118,6 +119,12 @@ def judge_all(
         check_stop()
         try:
             f = judge_clause(c, gate, llm)
+        except LLMUnavailable as e:
+            if degraded_out is None:
+                raise
+            log.warning("model unavailable during clause judgment; keeping completed work: %s", e)
+            degraded_out.append("Model unavailable during wording review; skipped remaining LLM clause checks.")
+            break
         except NeedsManualReview:
             review.append(c.index)
             if on_clause:

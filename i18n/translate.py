@@ -181,6 +181,10 @@ class BaseTranslator:
         for item in getattr(r, "confirm_items", []):
             if isinstance(item, dict) and item.get("message"):
                 item["message"] = t(item["message"])
+        if getattr(r, "degraded_banner", None):
+            r.degraded_banner = t(r.degraded_banner)
+        if getattr(r, "degraded_reasons", None):
+            r.degraded_reasons = [t(x) for x in r.degraded_reasons]
         r.problems = [t(p) for p in r.problems]
         r.disclaimer = t(r.disclaimer)
         r.notifications_note = t(r.notifications_note)

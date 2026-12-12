@@ -46,6 +46,8 @@ GATE_TEXT = {
 DISCLAIMER = ("This is information, not legal advice. For a dispute, contact a lawyer or the District Legal "
               "Services Authority, which offers free legal aid.")
 NOTIFICATIONS_NOTE = "Government exemption notifications under the Karnataka Rent Act were not checked."
+DEGRADED_BANNER = ("The explanation model was not available, so this check covers numbers, "
+                   "missing items and wording only.")
 
 
 class Citation(BaseModel):
@@ -152,6 +154,9 @@ class Report(BaseModel):
     problems: list[str] = []
     analysed_on_translation: bool = False
     partial: bool = False
+    mode: str = "full"
+    degraded_reasons: list[str] = []
+    degraded_banner: str | None = None
     disclaimer: str = DISCLAIMER
     notifications_note: str = NOTIFICATIONS_NOTE
     scope_note: str | None = None
