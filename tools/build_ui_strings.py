@@ -164,6 +164,10 @@ HI = {
     "evidence_link": "साक्ष्य और आँकड़े",
     "evidence_title": "साक्ष्य और सुरक्षा आँकड़े",
     "back_home": "वापस जाएँ",
+    "full_print_report": "पूर्ण प्रिंट योग्य रिपोर्ट",
+    "large_print_report": "बड़ा प्रिंट (150%)",
+    "email_myself": "मुझे ईमेल करें",
+    "copy_priorities": "प्राथमिकता सूची कॉपी करें",
 }
 
 TE = {
@@ -322,6 +326,10 @@ TE = {
     "evidence_link": "ఆధారాలు & గణాంకాలు",
     "evidence_title": "ఆధారాలు మరియు భద్రతా గణాంకాలు",
     "back_home": "వెనక్కి వెళ్ళండి",
+    "full_print_report": "పూర్తి ప్రింట్ నివేదిక",
+    "large_print_report": "పెద్ద ప్రింట్ (150%)",
+    "email_myself": "నాకు ఇమెయిల్ చేయండి",
+    "copy_priorities": "ప్రాధాన్యత జాబితాను కాపీ చేయండి",
 }
 
 TA = {
@@ -481,6 +489,10 @@ TA = {
     "evidence_link": "சான்றுகள் & அளவீடுகள்",
     "evidence_title": "சான்றுகள் மற்றும் பாதுகாப்பு அளவீடுகள்",
     "back_home": "பின்செல்",
+    "full_print_report": "முழு அச்சு அறிக்கை",
+    "large_print_report": "பெரிய அச்சு (150%)",
+    "email_myself": "எனக்கு மின்னஞ்சல் அனுப்பு",
+    "copy_priorities": "முன்னுரிமைப் பட்டியலை நகலெடு",
 }
 
 ML = {
@@ -640,6 +652,10 @@ ML = {
     "evidence_link": "തെളിവുകളും അളവുകളും",
     "evidence_title": "തെളിവുകളും സുരക്ഷാ അളവുകളും",
     "back_home": "തിരികെ പോകുക",
+    "full_print_report": "പൂർണ്ണ പ്രിന്റ് റിപ്പോർട്ട്",
+    "large_print_report": "വലിയ അച്ചടി (150%)",
+    "email_myself": "എനിക്ക് ഇമെയിൽ ചെയ്യുക",
+    "copy_priorities": "മുൻഗണനാ പട്ടിക പകർത്തുക",
 }
 
 LANGS = {"hi": ("Hindi", HI), "te": ("Telugu", TE), "ta": ("Tamil", TA), "ml": ("Malayalam", ML)}

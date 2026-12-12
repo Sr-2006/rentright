@@ -731,9 +731,15 @@ function renderReport() {
   renderClauses();
   $("#whatsapp").href = "#";
   $("#sheet").href = `api/reports/${state.job}/share`;
+  if ($("#print-report")) $("#print-report").href = `api/reports/${state.job}/print?lang=${state.lang}`;
+  if ($("#print-large-report")) $("#print-large-report").href = `api/reports/${state.job}/print?lang=${state.lang}&large=1`;
+  state.priorityText = (r.priorities || []).map(p => `${p.rank}. ${p.title} (${p.label_text}${p.number_involved ? " — " + p.number_involved : ""})`).join("\n");
   fetch(`api/reports/${state.job}/share.txt?lang=${state.lang}`).then(x => x.text()).then(txt => {
     state.shareText = txt;
     $("#whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(txt);
+    if ($("#email-self")) {
+      $("#email-self").href = "mailto:?subject=" + encodeURIComponent("RentRight: questions before signing") + "&body=" + encodeURIComponent(txt);
+    }
   });
 }
 
@@ -1283,6 +1289,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   $$("[data-action=restart]").forEach(b => b.addEventListener("click", restart));
   $("#copy").addEventListener("click", async () => { await copy(state.shareText || ""); $("#copy").textContent = t("copied"); setTimeout(() => { $("#copy").textContent = t("copy_questions"); }, 1500); });
+  if ($("#copy-priorities")) {
+    $("#copy-priorities").addEventListener("click", async () => {
+      await copy(state.priorityText || state.shareText || "");
+      $("#copy-priorities").textContent = t("copied");
+      setTimeout(() => { $("#copy-priorities").textContent = t("copy_priorities"); }, 1500);
+    });
+  }
   $("#ask").addEventListener("submit", ask);
   if ($("#myth-form")) $("#myth-form").addEventListener("submit", checkMyth);
   if ($("#cancel-job")) $("#cancel-job").addEventListener("click", cancelJob);

@@ -206,5 +206,9 @@
   "about_body": "RentRight protects you with four deterministic safeguards: (1) verified provisions only, checked against the law set; (2) quotes must be word for word in your text; (3) the applicability gate stops state-law flags when an act excludes your house; and (4) numbers, dates and costs are computed by code.",
   "evidence_link": "Evidence & metrics",
   "evidence_title": "Evidence and safety metrics",
-  "back_home": "Back to check"
+  "back_home": "Back to check",
+  "full_print_report": "Full printable report",
+  "large_print_report": "Large print (150%)",
+  "email_myself": "Email to myself",
+  "copy_priorities": "Copy priority list"
 }
