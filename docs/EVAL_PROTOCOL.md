@@ -32,6 +32,11 @@ This writes anonymized prompt-and-response cassettes under `tests/cassettes/` ke
 python -m eval.run_eval --mode cassette
 ```
 
+## Chatbot Comparison Discipline (WP-31)
+
+- External web chatbots (ChatGPT, Gemini, Claude) are tested manually via `python -m eval.baseline_kit`, which writes `eval/baseline_web/review.csv`.
+- **Honesty requirement**: Any metric or comparison figure reported for external chatbots **must come strictly from rows actually filled in by a human reviewer**, with the **exact `date`** (`YYYY-MM-DD`) and **`model_version`** recorded in `review.csv`. Unfilled template rows count as zero and must never be estimated or auto-filled.
+
 ## Adding real tenant agreements (kept out of git)
 
 To validate on 5–10 real Karnataka agreements:

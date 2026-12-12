@@ -803,6 +803,11 @@ async function openEvidence() {
     }
   }
   if (d.hallucinated_citations_invariant) parts.push(el("p", { text: `Invariant: ${d.hallucinated_citations_invariant}` }));
+  const bc = d.baseline_comparison;
+  if (bc && bc.filled_rows) {
+    parts.push(el("h2", { text: "Human-recorded chatbot comparison" }));
+    parts.push(el("ul", {}, ...Object.entries(bc.by_system || {}).map(([sys, c]) => el("li", { text: `${sys}: ${c.correct}/${c.total} correct, ${c.invented} invented, ${c.wrong_law} wrong_law, ${c.misgrounded} misgrounded` }))));
+  }
   if (d.coverage) parts.push(el("p", { class: "muted", text: `Coverage: ${d.coverage.total} provisions (${d.coverage.review_required} awaiting verification, ${d.coverage.kra_gated} KRA-gated).` }));
   box.replaceChildren(...parts);
 }

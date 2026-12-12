@@ -1057,6 +1057,8 @@ def create_app(llm=None, translator=None) -> Starlette:
         return JSONResponse({"text": text, "synthetic": True, "area": "bengaluru", "year": "2019", "use": "residential"})
 
     async def evidence_route(request: Request):
+        from eval.aggregate import aggregate_baseline_reviews
+
         cov = lawset_coverage()
         ver = compute_lawset_version()
         sum_p = ROOT / "eval" / "results" / "summary.json"
@@ -1067,6 +1069,7 @@ def create_app(llm=None, translator=None) -> Starlette:
             "hallucinated_citations_invariant": "0 by construction (every flag must cite a verified law-set ID, pass pipeline/validator.py, and match an exact verbatim quote).",
             "how_to": "Run: python eval/run_eval.py --mode fake",
             "baseline": [],
+            "baseline_comparison": aggregate_baseline_reviews(),
         }
         if sum_p.exists():
             try:
