@@ -28,6 +28,7 @@ from i18n.languages import CODES as LANG_CODES
 from i18n.languages import LANGUAGES
 from i18n.languages import detect as detect_language
 from i18n.translate import SHARE_HEADING
+from pipeline.lawset import default_lawset, default_refset, lawset_coverage
 from pipeline.llm import LLMError, LLMUnavailable, get_client
 from pipeline.llm.cache import CURRENT_JOB_ID, DiskCache
 from pipeline.llm.factory import strict_local_enabled
@@ -625,13 +626,55 @@ def create_app(llm=None, translator=None) -> Starlette:
 
     async def law(request: Request):
         entry_id = request.path_params["entry_id"]
-        try:
+        if not re.fullmatch(r"[A-Za-z0-9-]+", entry_id):
+            return err(400, "Invalid provision id.", code="invalid_provision_id")
+        if entry_id.startswith("REF-"):
+            ref = default_refset().get(entry_id)
+            if ref is None:
+                return err(404, "Unknown provision.", code="unknown_provision")
             c = citation(entry_id)
-        except (KeyError, TypeError, ValueError):
+            return JSONResponse({
+                "id": entry_id,
+                "title": ref["pattern"],
+                "act": "Fairness reference pattern",
+                "section": entry_id,
+                "authority_type": ref.get("authority_type", "reference_pattern"),
+                "rule": ref["why_it_matters"],
+                "check_hint": ref.get("ask", ""),
+                "parties_can_contract_out": "n/a",
+                "verification_status": "fairness_reference",
+                "source_url": None,
+                "review_required": False,
+                "text": None,
+                "text_source": "verified_summary",
+                "citation": c.model_dump(),
+            })
+        entry = default_lawset().get(entry_id)
+        if entry is None:
             return err(404, "Unknown provision.", code="unknown_provision")
+        c = citation(entry_id)
         path = LAW_TEXT_DIR / f"{entry_id}.md"
-        text = path.read_text(encoding="utf-8") if entry_id.replace("-", "").isalnum() and path.exists() else None
-        return JSONResponse({"citation": c.model_dump(), "text": text})
+        official = path.read_text(encoding="utf-8") if path.exists() else None
+        url = entry["source_url"][0] if isinstance(entry["source_url"], list) else entry["source_url"]
+        return JSONResponse({
+            "id": entry_id,
+            "title": c.title,
+            "act": entry["act"],
+            "section": entry["section"],
+            "authority_type": entry["authority_type"],
+            "rule": entry["rule"],
+            "check_hint": entry.get("check_hint", ""),
+            "parties_can_contract_out": entry.get("parties_can_contract_out", ""),
+            "verification_status": entry["verification_status"],
+            "source_url": url,
+            "review_required": bool(entry.get("review_required")),
+            "text": official,
+            "text_source": "official_file" if official is not None else "verified_summary",
+            "citation": c.model_dump(),
+        })
+
+    async def coverage_route(request: Request):
+        return JSONResponse(lawset_coverage())
 
     async def ask_route(request: Request):
         from pipeline.ask import ask
@@ -711,6 +754,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/reports/{job_id}/share", share),
         Route("/api/reports/{job_id}/share.txt", share_text),
         Route("/api/law/{entry_id}", law),
+        Route("/api/coverage", coverage_route),
         Route("/api/ask", ask_route, methods=["POST"]),
         Route("/api/health", health),
     ]

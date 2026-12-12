@@ -244,7 +244,26 @@ async function openLaw(ci) {
   if (ci.source_url) src.href = ci.source_url;
   d.showModal();
   const r = await fetch(`api/law/${encodeURIComponent(ci.id)}`).then(x => x.json()).catch(() => ({}));
-  $("#law-body").textContent = r.text || t("law_missing");
+  const body = $("#law-body");
+  body.replaceChildren();
+  if (r.review_required) {
+    body.append(el("p", { class: "tag", text: "Needs lawyer verification" }));
+  }
+  if (r.rule) {
+    body.append(el("h4", { text: "RentRight's verified summary" }));
+    body.append(el("p", { text: r.rule }));
+  }
+  if (r.text) {
+    body.append(el("h4", { text: "Official section text" }));
+    body.append(el("pre", { class: "law-official", text: r.text }));
+  }
+  if (!r.rule && !r.text) {
+    body.append(el("p", { text: t("law_missing") }));
+  }
+  if (r.source_url) {
+    src.hidden = false;
+    src.href = r.source_url;
+  }
 }
 
 function showPage(boxes) {

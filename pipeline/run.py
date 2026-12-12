@@ -20,6 +20,7 @@ from .categorise import categorise
 from .explain import explain
 from .extract import extract
 from .judge import judge_all
+from .lawset import compute_lawset_version
 from .masking import mask
 from .models import Flag, GateInput, GateStatus
 from .report import (
@@ -238,7 +239,8 @@ def _analyse_inner(
             clauses=partial_clauses, agreement_flags=partial_flags.get(None, []),
             problems=list(problems), analysed_on_translation=on_translation,
             partial=True, masking_counts=dict(masked.counts),
-            model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?")},
+            model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
+                   "lawset_version": compute_lawset_version()},
         )
         if answers.area == "other":
             partial_rep.scope_note = SCOPE_NOTE
@@ -292,7 +294,8 @@ def _analyse_inner(
                     analysed_on_translation=on_translation,
                     masking_counts=dict(masked.counts),
                     model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
-                           "calls": getattr(llm, "calls", 0), "dropped_flags": dropped})
+                           "calls": getattr(llm, "calls", 0), "dropped_flags": dropped,
+                           "lawset_version": compute_lawset_version()})
     if answers.area == "other":
         report.scope_note = SCOPE_NOTE
     cloud_llm = getattr(llm, "provider", "") == "gemini"
