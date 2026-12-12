@@ -49,6 +49,7 @@ class Terms:
     escalation_pct: float | None = None      # yearly or on-renewal increase
     renewal: str | None = None               # "automatic" | "by_mutual_consent" | "not_mentioned"
     renewal_notice_days: int | None = None   # notice needed to stop or ask for renewal
+    rent_due_day: int | None = None          # day of month (1-31) rent is due
 
 
 @dataclass

@@ -17,6 +17,7 @@ from . import gate as gate_mod
 from . import rules
 from .categorise import BATCH as CAT_BATCH
 from .categorise import categorise
+from .dates import build_key_dates
 from .explain import explain
 from .extract import extract
 from .gaps import detect_gaps
@@ -286,6 +287,7 @@ def _analyse_inner(
     rule_flags = rules.run_all(terms, g.status)
     gaps_res = detect_gaps(clauses)
     money_view = build_money_view(terms, clauses=clauses, sources=sources)
+    date_events = build_key_dates(terms)
     for f in rule_flags:
         idx = sources.get(ENTRY_TERM.get(f.entry_ids[0], ""))
         if idx is None:
@@ -322,6 +324,7 @@ def _analyse_inner(
             clauses=partial_clauses, agreement_flags=partial_flags.get(None, []),
             gaps=list(gaps_res.shown), gaps_heading=gaps_res.heading, gaps_note=gaps_res.missing_pages_note,
             money=list(money_view.lines), money_note=money_view.note,
+            dates=list(date_events),
             problems=list(problems), analysed_on_translation=on_translation,
             partial=True, masking_counts=dict(masked.counts),
             model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
@@ -397,6 +400,7 @@ def _analyse_inner(
                     agreement_flags=flags_by_clause.get(None, []),
                     gaps=gaps_res.shown, gaps_heading=gaps_res.heading, gaps_note=gaps_res.missing_pages_note,
                     money=money_view.lines, money_note=money_view.note,
+                    dates=date_events,
                     problems=problems,
                     analysed_on_translation=on_translation,
                     masking_counts=dict(masked.counts),

@@ -219,6 +219,29 @@ function renderReport() {
     }));
   }
 
+  const dbBlock = $("#dates-block");
+  if (dbBlock) {
+    const dlList = r.dates || [];
+    dbBlock.hidden = !dlList.length;
+    $("#dates-body").replaceChildren(...dlList.map(d => el("tr", {},
+      el("th", { text: d.title }),
+      el("td", { text: fmtDate(d.date) }),
+      el("td", { class: "muted", text: d.arithmetic }),
+    )));
+    const calLink = $("#add-calendar");
+    if (calLink) {
+      calLink.href = `api/reports/${state.job}/calendar.ics?lang=${state.lang}`;
+      calLink.download = `rentright-${state.job}.ics`;
+    }
+    const copyDatesBtn = $("#copy-dates");
+    if (copyDatesBtn) {
+      copyDatesBtn.onclick = () => {
+        const lines = dlList.map(d => `${d.title}: ${d.date} (${d.arithmetic})`);
+        navigator.clipboard?.writeText(lines.join("\n"));
+      };
+    }
+  }
+
   if (!r.clauses.some(c => c.status === state.filter) && state.filter !== "all") state.filter = r.summary.attention ? "attention" : r.summary.noting ? "noting" : "all";
   renderClauses();
   $("#whatsapp").href = "#";

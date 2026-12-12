@@ -314,6 +314,19 @@ def extract_offline_facts(clauses: list[Clause]) -> OfflineFacts:
                 set_fact("late_fee_annual_pct", round(annual, 2), c.index, m_pct.group(0))
                 out.sources["late_fee"] = c.index
 
+        # Monthly rent due day (1..31)
+        if "rent" in low and any(w in low for w in ("payable", "due", "paid by", "not paid by", "on or before", "every month")):
+            m_due = re.search(
+                r"\b(?:by\s+the|on\s+or\s+before\s+(?:the\s+)?|every\s+month\s+(?:on\s+)?(?:the\s+)?)(\d{1,2})(?:st|nd|rd|th)?(?:\s+day)?(?:\s+of|\s+every)",
+                txt,
+                re.IGNORECASE,
+            )
+            if m_due:
+                d_val = int(m_due.group(1))
+                if 1 <= d_val <= 31:
+                    set_fact("rent_due_day", d_val, c.index, m_due.group(0))
+                    out.sources["rent_due_day"] = c.index
+
         # Holdover
         if any(w in low for w in ("continue", "occupy", "overstay", "holding over", "expiry")):
             m_x = re.search(r"\b(\d+(?:\.\d+)?)\s*x\b", txt, re.IGNORECASE)

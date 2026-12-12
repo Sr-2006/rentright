@@ -47,6 +47,8 @@ class TermsOut(BaseModel):
     renewal: Literal["automatic", "by_mutual_consent", "not_mentioned"] | None = None
     renewal_notice_days: int | None = None
     renewal_clause: int | None = None
+    rent_due_day: int | None = None
+    rent_due_day_clause: int | None = None
     tenant_repair_items: list[RepairItem] = []
     repair_clause: int | None = None
 
@@ -126,6 +128,12 @@ def extract(clauses: list[Clause], llm) -> tuple[Terms, dict[str, int], list[str
         from datetime import timedelta
         end = (_add_months(date.fromisoformat(start), term) - timedelta(days=1)).isoformat()
 
+    due_day = _in_range(o.rent_due_day, 1, 31)
+    if due_day is not None:
+        due_src = by_index.get(o.rent_due_day_clause, full) if o.rent_due_day_clause is not None else full
+        if not (re.search(rf"\b{due_day}(?:st|nd|rd|th)?\b", due_src) or re.search(rf"\b{due_day}(?:st|nd|rd|th)?\b", full)):
+            due_day = None
+
     terms = Terms(
         monthly_rent=rent, deposit=deposit, term_months=term, registered=o.registered,
         tenant_notice_days=_in_range(o.tenant_notice_days, 0, 365),
@@ -137,6 +145,7 @@ def extract(clauses: list[Clause], llm) -> tuple[Terms, dict[str, int], list[str
         start_date=start, end_date=end, lock_in_months=_in_range(o.lock_in_months, 0, 120),
         escalation_pct=_in_range(o.escalation_pct, 0, 100), renewal=o.renewal,
         renewal_notice_days=_in_range(o.renewal_notice_days, 0, 365),
+        rent_due_day=due_day,
     )
     valid = set(by_index)
     sources = {k[:-7]: v for k, v in o.model_dump().items() if k.endswith("_clause") and v in valid}

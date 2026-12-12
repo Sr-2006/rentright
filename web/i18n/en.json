@@ -120,5 +120,8 @@
   "related_provision": "Related provision",
   "money_title": "What this will cost me",
   "money_note": "These figures use only what the agreement says. They are not a prediction.",
-  "money_formula": "Formula"
+  "money_formula": "Formula",
+  "dates_title": "Key dates",
+  "add_calendar": "Add to calendar",
+  "copy_dates": "Copy dates"
 }

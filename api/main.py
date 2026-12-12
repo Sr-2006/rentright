@@ -20,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -624,6 +624,24 @@ def create_app(llm=None, translator=None) -> Starlette:
         rep = await _run_model(_report_sync, job, lang)
         return PlainTextResponse(share_message(rep, lang))
 
+    async def calendar_ics(request: Request):
+        from pipeline.dates import build_ics
+        lang = _validated_lang(request.query_params.get("lang"), "en")
+        if isinstance(lang, JSONResponse):
+            return lang
+        job = _done(request)
+        if isinstance(job, JSONResponse):
+            return job
+        if request.query_params.get("lang") is None:
+            lang = job.language if job.language in LANG_CODES else "en"
+        rep = await _run_model(_report_sync, job, lang)
+        ics = build_ics(getattr(rep, "dates", []), job_id=job.id, lang=lang, translator=state.translator)
+        return Response(
+            ics.encode("utf-8"),
+            media_type="text/calendar; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="rentright-{job.id}.ics"'},
+        )
+
     async def law(request: Request):
         entry_id = request.path_params["entry_id"]
         if not re.fullmatch(r"[A-Za-z0-9-]+", entry_id):
@@ -753,6 +771,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/reports/{job_id}", delete_report, methods=["DELETE"]),
         Route("/api/reports/{job_id}/share", share),
         Route("/api/reports/{job_id}/share.txt", share_text),
+        Route("/api/reports/{job_id}/calendar.ics", calendar_ics),
         Route("/api/law/{entry_id}", law),
         Route("/api/coverage", coverage_route),
         Route("/api/ask", ask_route, methods=["POST"]),

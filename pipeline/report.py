@@ -158,6 +158,16 @@ class MoneyLine(BaseModel):
     yearly_schedule: list[dict[str, float | int]] = []
 
 
+class DateEvent(BaseModel):
+    key: str
+    title: str
+    english_title: str
+    date: str  # YYYY-MM-DD
+    arithmetic: str
+    rrule: str | None = None
+    timezone: str = "Asia/Kolkata"
+
+
 class Summary(BaseModel):
     attention: int
     attention_pending: int = 0
@@ -183,6 +193,7 @@ class Report(BaseModel):
     gaps_note: str = "Pages may be missing if you did not add them all."
     money: list[MoneyLine] = []
     money_note: str = MONEY_NOTE
+    dates: list[DateEvent] = []
     problems: list[str] = []
     analysed_on_translation: bool = False
     partial: bool = False

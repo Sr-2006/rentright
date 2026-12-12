@@ -217,6 +217,9 @@ class BaseTranslator:
             m.label = t(m.label)
             if m.note:
                 m.note = t(m.note)
+        for d in getattr(r, "dates", []):
+            d.title = t(d.title)
+            d.arithmetic = t(d.arithmetic)
         r.model = {**r.model, "translator": self.name, "translation_fallbacks": self.fallbacks,
                    "glossary_reviewed": REVIEWED.get(lang, False)}
         return r
