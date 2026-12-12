@@ -1,10 +1,21 @@
 import json
+import re
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 from i18n.languages import LANGUAGES, TRANSLATED, detect
-from i18n.translate import (LABELS, PENDING_LABELS, SHARE_HEADING, TERMS, BaseTranslator, FakeTranslator,
-                            glossary_misses, protect, restore)
+from i18n.translate import (
+    LABELS,
+    PENDING_LABELS,
+    SHARE_HEADING,
+    TERMS,
+    BaseTranslator,
+    FakeTranslator,
+    glossary_misses,
+    protect,
+    restore,
+)
 from pipeline.llm.fake import FakeLLM
 from pipeline.run import Answers, analyse
 from tests.fixtures.sample_llm import responder
@@ -194,7 +205,7 @@ class TestReportTranslation(unittest.TestCase):
 
 class ScriptToEnglish(FakeTranslator):
     """Stands in for IndicTrans2 when reading an agreement written in an Indian script."""
-    MAP = {
+    MAP: ClassVar[dict[str, str]] = {
         "ಭದ್ರತಾ ಠೇವಣಿ ರೂ. ೨,೦೦,೦೦೦.": "The Lessee has paid a security deposit of Rs. 2,00,000/-.",
         "ಮಾಸಿಕ ಬಾಡಿಗೆ ರೂ. ೨೦,೦೦೦.": "The Lessee shall pay a monthly rent of Rs. 20,000/-.",
         "सुरक्षा जमा रु. २,००,०००.": "The Lessee has paid a security deposit of Rs. 2,00,000/-.",
@@ -211,7 +222,7 @@ class ScriptToEnglish(FakeTranslator):
 
 
 class TestAgreementInIndianScript(unittest.TestCase):
-    CASES = {
+    CASES: ClassVar[dict[str, str]] = {
         "kn": "ಬಾಡಿಗೆ ಒಪ್ಪಂದ\n\n೧. ಭದ್ರತಾ ಠೇವಣಿ ರೂ. ೨,೦೦,೦೦೦.\n\n೨. ಮಾಸಿಕ ಬಾಡಿಗೆ ರೂ. ೨೦,೦೦೦.",
         "hi": "किराया अनुबंध\n\n१. सुरक्षा जमा रु. २,००,०००.\n\n२. मासिक किराया रु. २०,०००.",
     }
@@ -261,6 +272,87 @@ class TestReadAloudRemoved(unittest.TestCase):
         js = (Path(__file__).parent.parent / "web" / "app.js").read_text(encoding="utf-8")
         for banned in ("speechSynthesis", "SpeechSynthesisUtterance", "api/tts", "pickVoice"):
             self.assertNotIn(banned, js, banned)
+
+
+class TestWP20SixLanguages(unittest.TestCase):
+    ROOT = Path(__file__).parent.parent
+
+    def test_key_and_placeholder_parity_all_languages(self):
+        en = json.loads((self.ROOT / "web" / "i18n" / "en.json").read_text(encoding="utf-8"))
+        en_keys = [k for k in en if not k.startswith("_")]
+        self.assertGreaterEqual(len(en_keys), 105)
+        for code in TRANSLATED:
+            d = json.loads((self.ROOT / "web" / "i18n" / f"{code}.json").read_text(encoding="utf-8"))
+            keys = [k for k in d if not k.startswith("_")]
+            self.assertEqual(set(keys), set(en_keys), code)
+            for k in en_keys:
+                want = {p.split("}")[0] for p in en[k].split("{")[1:]}
+                got = {p.split("}")[0] for p in d[k].split("{")[1:]}
+                self.assertEqual(got, want, f"{code}.{k}")
+
+    def test_new_server_texts_survive_translation_with_tokens_intact(self):
+        from i18n.translate import FakeTranslator
+        gaps = json.loads((self.ROOT / "data" / "gaps.json").read_text(encoding="utf-8"))["gaps"]
+        myths = json.loads((self.ROOT / "data" / "myths.json").read_text(encoding="utf-8"))["myths"]
+        samples = [
+            "Rs. 25,000/- rent and Rs. 2,50,000/- deposit under MTA-11-1.",
+            "End date (2027-04-30) minus 60 days notice under TPA-106.",
+            "Escalation of 5% yearly capped after 12 months under KRA-9-10.",
+            "Late fee at 24% per annum exceeds Karnataka Rent Act, 1999, s.16.",
+            "Brokerage Rs. 15,000/- under KRA-R20.",
+            "Transfer of Property Act, 1882, s.107 requires registration above 11 months.",
+            "Model Tenancy Act, 2021, s.11 allows up to 2 months security deposit.",
+            "Agreement start date 2026-06-01 to 2027-04-30 in Bengaluru.",
+            "Forfeiture of Rs. 2,50,000/- on early exit under CA-74.",
+            "Holding over charge at 2x rent under TPA-116-MTA-23.",
+            "Monthly rent due on day 5 each month (2026-06-05) via NEFT.",
+        ]
+        for g in gaps:
+            samples.append(g["why_it_matters"])
+            samples.append(g["ask"])
+        for m in myths:
+            samples.append(m["verdict_text"])
+        samples = samples[:50]
+        self.assertEqual(len(samples), 50)
+        tr = FakeTranslator()
+        for text in samples:
+            for code in TRANSLATED:
+                out = tr.translate(text, code)
+                self.assertTrue(out.startswith("["), (code, out))
+                for tok in re.findall(r"(?:KRA|TPA|MTA|CA|RA)-[A-Za-z0-9-]+|\d{4}-\d{2}-\d{2}|Rs\.?\s?[\d,]+(?:/-)?", text):
+                    self.assertIn(tok, out, f"{tok} lost in {code}")
+
+    def test_glossary_covers_new_terms(self):
+        gloss = json.loads((self.ROOT / "i18n" / "glossary.json").read_text(encoding="utf-8"))["terms"]
+        required = (
+            "lock-in", "holdover", "deposit refund", "inventory", "escalation",
+            "renewal notice", "brokerage", "painting charges", "wear and tear",
+            "sub-let", "registration", "stamp duty", "calendar", "negotiation",
+        )
+        for term in required:
+            self.assertIn(term, gloss, f"Missing glossary term {term!r}")
+            for code in TRANSLATED:
+                self.assertTrue(gloss[term].get(code), f"Missing {code} for glossary term {term!r}")
+
+    def test_no_reviewed_flag_flipped(self):
+        import subprocess
+        cur = json.loads((self.ROOT / "i18n" / "glossary.json").read_text(encoding="utf-8"))
+        for code, val in cur["_meta"]["reviewed"].items():
+            self.assertFalse(val, f"reviewed flag {code} must stay false")
+        prev_raw = subprocess.check_output(
+            ["git", "show", "HEAD:i18n/glossary.json"], cwd=str(self.ROOT), text=True, encoding="utf-8"
+        )
+        prev = json.loads(prev_raw)
+        for code, was in prev["_meta"]["reviewed"].items():
+            if not was:
+                self.assertFalse(cur["_meta"]["reviewed"].get(code, False))
+
+    def test_native_review_sheet_exists(self):
+        doc = self.ROOT / "docs" / "NATIVE_REVIEW.md"
+        self.assertTrue(doc.exists(), "docs/NATIVE_REVIEW.md missing")
+        content = doc.read_text(encoding="utf-8")
+        for code in TRANSLATED:
+            self.assertIn(f"({code})", content)
 
 
 if __name__ == "__main__":
