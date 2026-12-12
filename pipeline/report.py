@@ -48,6 +48,7 @@ DISCLAIMER = ("This is information, not legal advice. For a dispute, contact a l
 NOTIFICATIONS_NOTE = "Government exemption notifications under the Karnataka Rent Act were not checked."
 DEGRADED_BANNER = ("The explanation model was not available, so this check covers numbers, "
                    "missing items and wording only.")
+MONEY_NOTE = "These figures use only what the agreement says. They are not a prediction."
 
 
 class Citation(BaseModel):
@@ -78,6 +79,7 @@ class FlagOut(BaseModel):
     doc_span: tuple[int, int] | None = None   # within the original document (for page highlights)
     verification_pending: bool = False
     verification_note: str | None = None
+    money_at_stake: float | None = None
 
 
 class NoteOut(BaseModel):
@@ -144,6 +146,18 @@ class GapOut(BaseModel):
     review_required: bool = True
 
 
+class MoneyLine(BaseModel):
+    key: str
+    label: str
+    amount: float
+    unit: str = "INR"  # "INR" | "months"
+    formula: str = ""
+    note: str = ""
+    source_clause: int | None = None
+    confidence: str = "confirmed"
+    yearly_schedule: list[dict[str, float | int]] = []
+
+
 class Summary(BaseModel):
     attention: int
     attention_pending: int = 0
@@ -167,6 +181,8 @@ class Report(BaseModel):
     gaps: list[GapOut] = []
     gaps_heading: str = "Not addressed in the text we read"
     gaps_note: str = "Pages may be missing if you did not add them all."
+    money: list[MoneyLine] = []
+    money_note: str = MONEY_NOTE
     problems: list[str] = []
     analysed_on_translation: bool = False
     partial: bool = False

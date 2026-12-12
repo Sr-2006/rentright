@@ -131,7 +131,12 @@ async function fetchReport() {
 }
 
 /* ---------- report ---------- */
-function money(v) { return v ? "₹" + Math.round(v).toLocaleString("en-IN") : t("not_stated"); }
+function money(v) {
+  if (v === null || v === undefined) return t("not_stated");
+  const loc = LOCALES[state.lang] || "en-IN";
+  const fmt = new Intl.NumberFormat(loc, { maximumFractionDigits: 0 }).format(Math.round(v));
+  return "₹" + fmt;
+}
 function fmtDate(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString(LOCALES[state.lang] || "en-IN", { day: "numeric", month: "short", year: "numeric" }) : "?"; }
 
 function renderReport() {
@@ -193,6 +198,26 @@ function renderReport() {
   add(t("f_increase"), k.escalation_pct ? `${k.escalation_pct}%` : t("not_stated"));
   add(t("f_renewal"), k.renewal ? t(`renewal_${k.renewal}`) : t("not_stated"));
   dl.replaceChildren(...rows);
+
+  const mb = $("#money-block");
+  if (mb) {
+    const ml = r.money || [];
+    mb.hidden = !ml.length;
+    $("#money-note").textContent = r.money_note || t("money_note");
+    $("#money-list").replaceChildren(...ml.map(m => {
+      const valText = m.unit === "months" ? t("months", { n: m.amount }) : money(m.amount);
+      const src = m.source_clause ? ` · ${t("clause_n", { n: m.source_clause })}` : "";
+      const sched = (m.yearly_schedule || []).length
+        ? el("div", { class: "muted", text: m.yearly_schedule.map(s => `Y${s.year}: ${money(s.monthly_rent)}`).join(" · ") })
+        : null;
+      return el("details", { class: "money-item" },
+        el("summary", {}, el("span", { text: m.label + " " }), el("strong", { text: valText })),
+        el("div", { class: "muted" }, `${t("money_formula")}: ${m.formula}${src}`),
+        m.note ? el("div", { class: "muted", text: m.note }) : null,
+        sched,
+      );
+    }));
+  }
 
   if (!r.clauses.some(c => c.status === state.filter) && state.filter !== "all") state.filter = r.summary.attention ? "attention" : r.summary.noting ? "noting" : "all";
   renderClauses();

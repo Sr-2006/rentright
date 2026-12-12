@@ -344,6 +344,15 @@ def extract_offline_facts(clauses: list[Clause]) -> OfflineFacts:
                 t.tenant_repair_items = items
                 out.sources.setdefault("repair", c.index)
 
+        # Fixed exit / painting / cleaning charge
+        if any(w in low for w in ("paint", "whitewash", "cleaning", "vacating")) and any(
+            w in low for w in ("deduct", "charge", "charges", "fee", "cost")
+        ):
+            val, raw = _extract_amount(txt)
+            if val is not None and 500 <= val <= 500_000:
+                set_fact("exit_fixed_charge", val, c.index, raw)
+                out.sources["exit_fixed_charge"] = c.index
+
     if t.deposit is None and deposit_months_hint and t.monthly_rent:
         cnt, cidx, raw = deposit_months_hint
         set_fact("deposit", float(cnt * t.monthly_rent), cidx, raw)

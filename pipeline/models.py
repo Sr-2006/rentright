@@ -40,6 +40,7 @@ class Terms:
     late_fee_annual_pct: float | None = None
     brokerage: float | None = None
     holdover_rent_multiple: float | None = None
+    exit_fixed_charge: float | None = None
     tenant_repair_items: list[str] = field(default_factory=list)  # e.g. ["structural", "wiring"]
     # Key facts (shown on the "agreement at a glance" card and used by the calendar)
     start_date: str | None = None            # ISO date

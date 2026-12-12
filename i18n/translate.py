@@ -211,6 +211,12 @@ class BaseTranslator:
                 g.status_note = t(g.status_note)
             g.why_it_matters = t(g.why_it_matters)
             g.ask = t(g.ask)
+        if getattr(r, "money_note", None):
+            r.money_note = t(r.money_note)
+        for m in getattr(r, "money", []):
+            m.label = t(m.label)
+            if m.note:
+                m.note = t(m.note)
         r.model = {**r.model, "translator": self.name, "translation_fallbacks": self.fallbacks,
                    "glossary_reviewed": REVIEWED.get(lang, False)}
         return r

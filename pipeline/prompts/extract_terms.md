@@ -1,4 +1,4 @@
-version: 1
+version: 2
 
 ## system
 You read an Indian residential rental agreement and copy out its key terms exactly as written.
@@ -12,6 +12,7 @@ Rules:
 - renewal: automatic (renews unless someone objects), by_mutual_consent (only if both agree, or "on renewal" with no automatic renewal), or not_mentioned.
 - tenant_repair_items: which of these the TENANT must repair or pay for: structural, wiring, plumbing_pipes, periodic_painting (painting or whitewashing the walls during or at the end of the tenancy), minor (taps, switches, bulbs, small fittings).
 - holdover_rent_multiple: if the tenant stays after the end, how many times the normal rent they pay (for example "twice the rent" is 2).
+- exit_fixed_charge: any stated fixed rupee charge deducted on vacating (such as painting or cleaning charges, e.g. Rs. 25,000/-).
 - escalation_pct: the percentage rent increase per year or on renewal.
 
 ## user

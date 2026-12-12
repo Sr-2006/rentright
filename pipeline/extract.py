@@ -40,6 +40,8 @@ class TermsOut(BaseModel):
     brokerage_clause: int | None = None
     holdover_rent_multiple: float | None = None
     holdover_clause: int | None = None
+    exit_fixed_charge: float | None = None
+    exit_fixed_charge_clause: int | None = None
     escalation_pct: float | None = None
     escalation_clause: int | None = None
     renewal: Literal["automatic", "by_mutual_consent", "not_mentioned"] | None = None
@@ -102,6 +104,9 @@ def extract(clauses: list[Clause], llm) -> tuple[Terms, dict[str, int], list[str
     if deposit is not None and rent and deposit > 60 * rent:
         deposit = None
     brokerage = checked_amount(o.brokerage, o.brokerage_clause, "brokerage")
+    exit_fixed = checked_amount(o.exit_fixed_charge, o.exit_fixed_charge_clause, "exit deduction")
+    if exit_fixed is not None and rent and exit_fixed > 60 * rent:
+        exit_fixed = None
 
     late_pct = None
     if o.late_fee_value is not None and o.late_fee_unit not in (None, "none"):
@@ -127,6 +132,7 @@ def extract(clauses: list[Clause], llm) -> tuple[Terms, dict[str, int], list[str
         landlord_notice_days=_in_range(o.landlord_notice_days, 0, 365),
         late_fee_annual_pct=round(late_pct, 2) if late_pct is not None else None,
         brokerage=brokerage, holdover_rent_multiple=_in_range(o.holdover_rent_multiple, 1, 20),
+        exit_fixed_charge=exit_fixed,
         tenant_repair_items=[i for i in o.tenant_repair_items if i != "minor"],
         start_date=start, end_date=end, lock_in_months=_in_range(o.lock_in_months, 0, 120),
         escalation_pct=_in_range(o.escalation_pct, 0, 100), renewal=o.renewal,

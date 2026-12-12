@@ -117,5 +117,8 @@
   "gaps_summary": "{n} things not addressed",
   "gaps_title": "Not addressed in the text we read",
   "gaps_missing_note": "Pages may be missing if you did not add them all.",
-  "related_provision": "Related provision"
+  "related_provision": "Related provision",
+  "money_title": "What this will cost me",
+  "money_note": "These figures use only what the agreement says. They are not a prediction.",
+  "money_formula": "Formula"
 }

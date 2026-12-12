@@ -25,6 +25,7 @@ from .lawset import compute_lawset_version
 from .llm import LLMUnavailable
 from .masking import mask
 from .models import Flag, GateInput, GateStatus
+from .money import build_money_view, money_at_stake_for_flag
 from .offline_facts import extract_offline_facts
 from .report import (
     DEGRADED_BANNER,
@@ -284,6 +285,7 @@ def _analyse_inner(
 
     rule_flags = rules.run_all(terms, g.status)
     gaps_res = detect_gaps(clauses)
+    money_view = build_money_view(terms, clauses=clauses, sources=sources)
     for f in rule_flags:
         idx = sources.get(ENTRY_TERM.get(f.entry_ids[0], ""))
         if idx is None:
@@ -306,6 +308,7 @@ def _analyse_inner(
             explanation=Explanation(**ex.__dict__), evidence=f.evidence, span=f.span, doc_span=None,
             verification_pending=pending,
             verification_note=(PENDING_VERIFICATION_NOTE if pending else None),
+            money_at_stake=money_at_stake_for_flag(f.entry_ids, terms),
         ))
     if on_partial:
         partial_clauses = _build_clauses(clauses, partial_flags, notes_by_clause, masked, review)
@@ -318,6 +321,7 @@ def _analyse_inner(
             summary=_summary_for(partial_clauses, len(gaps_res.shown)), key_facts=_key_facts_for(terms),
             clauses=partial_clauses, agreement_flags=partial_flags.get(None, []),
             gaps=list(gaps_res.shown), gaps_heading=gaps_res.heading, gaps_note=gaps_res.missing_pages_note,
+            money=list(money_view.lines), money_note=money_view.note,
             problems=list(problems), analysed_on_translation=on_translation,
             partial=True, masking_counts=dict(masked.counts),
             model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
@@ -374,7 +378,8 @@ def _analyse_inner(
             message=f.message, citations=cites,
             explanation=Explanation(**ex.__dict__), evidence=f.evidence, span=f.span, doc_span=doc_span,
             verification_pending=pending,
-            verification_note=(PENDING_VERIFICATION_NOTE if pending else None)))
+            verification_note=(PENDING_VERIFICATION_NOTE if pending else None),
+            money_at_stake=money_at_stake_for_flag(f.entry_ids, terms)))
         done += 1
         report_progress("checking_law", done, total)
 
@@ -391,6 +396,7 @@ def _analyse_inner(
                     summary=_summary_for(out_clauses, len(gaps_res.shown)), key_facts=_key_facts_for(terms), clauses=out_clauses,
                     agreement_flags=flags_by_clause.get(None, []),
                     gaps=gaps_res.shown, gaps_heading=gaps_res.heading, gaps_note=gaps_res.missing_pages_note,
+                    money=money_view.lines, money_note=money_view.note,
                     problems=problems,
                     analysed_on_translation=on_translation,
                     masking_counts=dict(masked.counts),
