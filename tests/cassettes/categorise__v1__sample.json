@@ -1,0 +1,21 @@
+{
+  "key": "ci_sample_categorise",
+  "prompt_id": "categorise",
+  "prompt_version": "v1",
+  "provider": "ci_fixture",
+  "model": "fixture",
+  "source": "ci_fixture",
+  "user": "[1] The Lessee shall pay a monthly rent of Rs. 25,000/- per month.\n[2] [LANDLORD] may enter at any time without prior notice.",
+  "response": {
+    "items": [
+      {
+        "clause": 1,
+        "category": "rent_and_charges"
+      },
+      {
+        "clause": 2,
+        "category": "landlord_entry"
+      }
+    ]
+  }
+}

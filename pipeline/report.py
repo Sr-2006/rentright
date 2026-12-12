@@ -262,6 +262,8 @@ def citation(entry_id: str) -> Citation:
         r = default_refset().get(entry_id)
         return Citation(id=entry_id, kind="reference", title=r["pattern"] if r else entry_id)
     e = default_lawset().get(entry_id)
+    if e is None:
+        return Citation(id=entry_id, kind="law", title=entry_id)
     url = e["source_url"][0] if isinstance(e["source_url"], list) else e["source_url"]
     return Citation(id=entry_id, kind="law", title=f"{e['act']}, {e['section']}", source_url=url,
                     verify=bool(e.get("review_required")), has_text=(LAW_TEXT_DIR / f"{entry_id}.md").exists())

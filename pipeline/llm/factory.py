@@ -39,4 +39,7 @@ def get_client(provider: str | None = None) -> BaseLLM:
         from ..demo import demo_responder
         from .fake import FakeLLM
         return FakeLLM(demo_responder, cache=None)
-    raise LLMUnavailable(f"Unknown LLM_PROVIDER {provider!r}; use ollama, gemini or fake")
+    if provider == "cassette":
+        from .cassette import CassetteLLM
+        return CassetteLLM()
+    raise LLMUnavailable(f"Unknown LLM_PROVIDER {provider!r}; use ollama, gemini, cassette or fake")

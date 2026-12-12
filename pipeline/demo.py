@@ -33,7 +33,7 @@ JUDGE_RULES = [  # (pattern, id, label, reason)
      "You pay for repainting, which is normally wear and tear."),
     (r"not be (responsible|liable)[^.]*|not (responsible|liable) for[^.]*", "REF-LIABILITY-WAIVER",
      "ONE_SIDED_VS_REFERENCE", "The landlord is not responsible for any loss to you."),
-    (r"arbitrator appointed by the (lessor|landlord|owner)", "REF-DISPUTE-FORUM", "ONE_SIDED_VS_REFERENCE",
+    (r"arbitrator appointed (?:solely )?by the (lessor|landlord|owner)", "REF-DISPUTE-FORUM", "ONE_SIDED_VS_REFERENCE",
      "Only an arbitrator chosen by the landlord decides disputes."),
     (r"(revise|change|increase)[^.]*(sole discretion|from time to time)", "REF-UNILATERAL-CHANGE",
      "ONE_SIDED_VS_REFERENCE", "The landlord can change terms alone."),
@@ -61,7 +61,7 @@ def _num(word: str) -> int | None:
 
 
 def _period_days(s: str) -> int | None:
-    m = re.search(r"\b(\w+)\s*(?:\(\w+\)\s*)?(month|day)(?:'s|s'|s)?\s+notice", s, re.I)
+    m = re.search(r"\b(\w+)\s*(?:\(\w+\)\s*)?(month|day)(?:'s|s'|s)?\s+(?:prior\s+|written\s+|advance\s+)?notice", s, re.I)
     if not m or _num(m.group(1)) is None:
         return None
     return _num(m.group(1)) * (30 if m.group(2).lower() == "month" else 1)
@@ -71,44 +71,67 @@ def extract(user: str) -> dict:
     out: dict = {"tenant_repair_items": []}
     for i, t in _clauses(user):
         low = t.lower()
-        if "deposit" in low and out.get("deposit") is None and _amount(t):
+        m_dep = re.search(r"(?:security\s+)?deposit[^.\n]*?(?:Rs\.?|₹)\s*([\d,]+)", t, re.I)
+        if m_dep and out.get("deposit") is None:
+            out["deposit"], out["deposit_clause"] = float(m_dep.group(1).replace(",", "")), i
+        elif "deposit" in low and "rent" not in low and out.get("deposit") is None and _amount(t):
             out["deposit"], out["deposit_clause"] = _amount(t), i
-        elif re.search(r"\brent of\b|monthly rent", low) and out.get("monthly_rent") is None and _amount(t):
+        m_rent = re.search(r"(?:monthly\s+rent|rent\s+of)\s*(?:is\s+|of\s+|shall\s+be\s+)?(?:Rs\.?|₹)\s*([\d,]+)", t, re.I)
+        if m_rent and out.get("monthly_rent") is None:
+            out["monthly_rent"], out["rent_clause"] = float(m_rent.group(1).replace(",", "")), i
+        elif re.search(r"\brent of\b|monthly rent", low) and "deposit" not in low and out.get("monthly_rent") is None and _amount(t):
             out["monthly_rent"], out["rent_clause"] = _amount(t), i
+        if "brokerage" in low and out.get("brokerage") is None and _amount(t):
+            out["brokerage"], out["brokerage_clause"] = _amount(t), i
+        if "unregistered" in low and out.get("registered") is None:
+            out["registered"] = False
+        elif re.search(r"\bshall be registered\b", low) and out.get("registered") is None:
+            out["registered"] = True
+        m_due = re.search(r"by (?:the )?(\d{1,2})(?:st|nd|rd|th)? of (?:each|the) month", low)
+        if m_due and out.get("rent_due_day") is None:
+            out["rent_due_day"], out["rent_due_day_clause"] = int(m_due.group(1)), i
         m = re.search(r"period of (\w+)(?: \(\w+\))? months", low)
         if m and _num(m.group(1)) and "lock" not in low:
             out["term_months"], out["term_clause"] = _num(m.group(1)), i
             d = re.search(r"(\d{1,2})(?:st|nd|rd|th)? (\w+) (\d{4})", t)
             if d and d.group(2).lower() in MONTHS:
                 out["start_date"] = f"{d.group(3)}-{MONTHS[d.group(2).lower()]:02d}-{int(d.group(1)):02d}"
-        m = re.search(r"lock-?in period of (\w+) months", low)
+        m = re.search(r"lock-?in period (?:of|is) (\w+) months", low)
         if m and _num(m.group(1)):
             out["lock_in_months"], out["lock_in_clause"] = _num(m.group(1)), i
-        if "notice" in low and ("vacat" in low or "terminat" in low):
-            parts = re.split(r"(?<=\.)\s", t)
+        if "notice" in low and ("vacat" in low or "terminat" in low or "shall give" in low or "may give" in low):
+            parts = re.split(r"(?<=\.)\s|;\s*", t)
             for p in parts:
                 days = _period_days(p)
                 if days is None:
                     continue
-                if re.search(r"\b(lessee|tenant)\b", p, re.I) and not re.search(r"\b(lessor|landlord)\b[^.]*terminat", p, re.I):
+                if re.search(r"\beither\b.*\b(lessee|tenant)\b.*\b(lessor|landlord)\b|\beither\s+party\b", p, re.I):
+                    out["tenant_notice_days"] = days
+                    out["landlord_notice_days"] = days
+                elif re.search(r"\b(lessee|tenant)\b", p, re.I) and not re.search(r"\b(lessor|landlord)\b[^.]*(terminat|give)", p, re.I):
                     out["tenant_notice_days"] = days
                 else:
                     out["landlord_notice_days"] = days
                 out["notice_clause"] = i
-        m = re.search(r"late fee of (\d+(?:\.\d+)?)% of the monthly rent for every month", low)
+        m = re.search(r"late fee of (\d+(?:\.\d+)?)% (?:of the monthly rent for every|per) month", low)
         if m:
             out.update(late_fee_value=float(m.group(1)), late_fee_unit="percent_per_month", late_fee_clause=i)
-        m = re.search(r"(twice|double|three times|thrice)\s+the monthly rent", low)
+        m = re.search(r"(twice|double|three times|thrice|(\d+(?:\.\d+)?)\s*x)\s+the monthly rent", low)
         if m:
-            out["holdover_rent_multiple"] = {"twice": 2, "double": 2, "three times": 3, "thrice": 3}[m.group(1)]
+            mult_map = {"twice": 2.0, "double": 2.0, "three times": 3.0, "thrice": 3.0}
+            out["holdover_rent_multiple"] = float(m.group(2)) if m.group(2) else mult_map[m.group(1)]
             out["holdover_clause"] = i
-        m = re.search(r"enhanced by (\d+(?:\.\d+)?)%", low)
+        m = re.search(r"(?:(?:enhanced|increase)\s+by|capped at(?:\s+a\s+maximum\s+of)?)\s+(\d+(?:\.\d+)?)%", low)
         if m:
             out["escalation_pct"], out["escalation_clause"] = float(m.group(1)), i
             out["renewal"], out["renewal_clause"] = ("by_mutual_consent" if "on renewal" in low else "not_mentioned"), i
         if re.search(r"\brepairs?\b", low) and re.search(r"\b(lessee|tenant)\b", low):
-            items = [k for k, rx in (("structural", r"structural"), ("wiring", r"wiring|electrical"),
-                                     ("plumbing_pipes", r"plumbing|pipes")) if re.search(rx, low)]
+            items = []
+            for part in re.split(r"[.;]", low):
+                if re.search(r"\b(lessee|tenant)\b", part) and not re.search(r"borne by (?:the )?(?:lessor|landlord)", part):
+                    for k, rx in (("structural", r"structural"), ("wiring", r"wiring|electrical"), ("plumbing_pipes", r"plumbing|pipes")):
+                        if re.search(rx, part) and k not in items:
+                            items.append(k)
             if items:
                 out["tenant_repair_items"], out["repair_clause"] = items, i
     return out
@@ -117,8 +140,11 @@ def extract(user: str) -> dict:
 def judge(user: str) -> dict:
     text = re.search(r'"""\n(.*?)\n"""', user, re.S).group(1)
     allowed = set(re.findall(r"^- ([A-Z0-9-]+[A-Za-z0-9-]*) \(", user, re.M))
+    low = text.lower()
     for pattern, eid, label, reason in JUDGE_RULES:
         if eid not in allowed:
+            continue
+        if eid == "TPA-108m" and ("documented damage" in low or "normal wear and tear is excluded" in low):
             continue
         m = re.search(pattern, text, re.I)
         if m:

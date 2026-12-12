@@ -33,7 +33,7 @@ class ExplainOut(BaseModel):
 
 FIXED = {
     "MTA-11-1": ("The Model Tenancy Act, a national model law, suggests a deposit of at most 2 months' rent for a home. "
-                 "Karnataka has not made this binding, and higher deposits are common in Bengaluru, so this is negotiable, not illegal.",
+                 "Karnataka has not made this binding, and higher deposits are common in Bengaluru, so this is negotiable and permitted.",
                  "Can the deposit be lower, or can part of it be adjusted against the last months' rent?"),
     "TPA-107": ("A lease longer than one year must be registered under the Transfer of Property Act. "
                 "If it is not, a court may not accept it as proof of its terms.",
