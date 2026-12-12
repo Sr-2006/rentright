@@ -214,5 +214,15 @@
   "skip_to_main": "Skip to main content",
   "offline_shell_msg": "RentRight is not running on your laptop. Start it with run.ps1 (Windows) or ./run.sh (macOS/Linux).",
   "help_link": "Free legal help",
-  "help_title": "Where to get free legal help"
+  "help_title": "Where to get free legal help",
+  "neg_title": "Words you can use",
+  "neg_note": "Draft wording only (not a legal notice). Fill bracketed placeholders such as [DAYS] before sending.",
+  "neg_polite": "Polite",
+  "neg_firm": "Firm",
+  "neg_clause": "Suggested clause",
+  "neg_fallback": "Smaller option",
+  "neg_builder_title": "Request-for-changes builder",
+  "neg_compile": "Build message",
+  "neg_copy": "Copy message",
+  "neg_whatsapp": "WhatsApp message"
 }

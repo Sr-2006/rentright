@@ -196,14 +196,31 @@ def build_print_report(rep, *, lang: str = "en", large_print: bool = False) -> s
     dates_html = tag("table", d_rows, raw=True, class_="tbl") if d_rows else tag("p", "No key dates computed.")
     body.append(_section("Key dates", dates_html))
 
-    # 9. Negotiation wording summary
+    # 9. Negotiation wording summary (WP-24 draft wording)
     neg_items: list[str] = []
-    for c in rep.clauses:
-        for f in c.flags:
-            neg_items.append(tag("li", f"Clause {c.number or c.index}: {f.explanation.ask}", **({"lang": sec_lang} if sec_lang else {})))
-    for g in getattr(rep, "gaps", []):
-        neg_items.append(tag("li", f"{g.title}: {g.ask}", **({"lang": sec_lang} if sec_lang else {})))
-    neg_html = tag("ol", "".join(neg_items), raw=True) if neg_items else tag("p", "No changes suggested.")
+    for n in getattr(rep, "negotiation", []):
+        neg_items.append(
+            tag(
+                "li",
+                tag("strong", f"{n.title} [{n.tag}]", **({"lang": sec_lang} if sec_lang else {}))
+                + tag("p", f"Polite request: {n.ask_polite}", **({"lang": sec_lang} if sec_lang else {}))
+                + tag("p", f"Firm request: {n.ask_firm}", **({"lang": sec_lang} if sec_lang else {}))
+                + tag("p", f"Suggested clause: {n.suggested_clause}", **({"lang": sec_lang} if sec_lang else {}))
+                + tag("p", f"Fallback: {n.fallback}", **({"lang": sec_lang} if sec_lang else {})),
+                raw=True,
+            )
+        )
+    if not neg_items:
+        for c in rep.clauses:
+            for f in c.flags:
+                neg_items.append(tag("li", f"Clause {c.number or c.index}: {f.explanation.ask}", **({"lang": sec_lang} if sec_lang else {})))
+        for g in getattr(rep, "gaps", []):
+            neg_items.append(tag("li", f"{g.title}: {g.ask}", **({"lang": sec_lang} if sec_lang else {})))
+    neg_html = (
+        tag("ol", "".join(neg_items), raw=True) + tag("p", "This is a request, not a legal requirement.", class_="muted")
+        if neg_items
+        else tag("p", "No changes suggested.")
+    )
     body.append(_section("Negotiation wording", neg_html))
 
     # 10. Privacy & safety receipt

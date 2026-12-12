@@ -30,6 +30,7 @@ from .masking import mask
 from .models import Flag, GateInput, GateStatus, Terms
 from .money import build_money_view, money_at_stake_for_flag
 from .myths import report_myth_cards
+from .negotiation import build_negotiation_kit
 from .offline_facts import extract_offline_facts
 from .report import (
     DEGRADED_BANNER,
@@ -493,6 +494,7 @@ def _analyse_inner(
                     model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
                            "calls": getattr(llm, "calls", 0), "dropped_flags": dropped,
                            "lawset_version": lawset_ver})
+    report.negotiation = build_negotiation_kit(report)
     if answers.area == "other":
         report.scope_note = SCOPE_NOTE
     if cloud_llm or cloud_tr:
@@ -648,6 +650,7 @@ def recompute_report_facts(
     rep.money = money_view.lines
     rep.dates = date_events
     rep.priorities = priorities
+    rep.negotiation = build_negotiation_kit(rep)
     return rep, td
 
 

@@ -215,5 +215,15 @@
   "skip_to_main": "मुख्य सामग्री पर जाएँ",
   "offline_shell_msg": "RentRight आपके लैपटॉप पर नहीं चल रहा है। run.ps1 (Windows) या ./run.sh (macOS/Linux) से शुरू करें।",
   "help_link": "निःशुल्क कानूनी सहायता",
-  "help_title": "निःशुल्क कानूनी सहायता कहाँ पाएँ"
+  "help_title": "निःशुल्क कानूनी सहायता कहाँ पाएँ",
+  "neg_title": "उपयोग करने योग्य शब्द",
+  "neg_note": "केवल मसौदा शब्द (कानूनी नोटिस नहीं)। भेजने से पहले [DAYS] जैसे स्थान भरें।",
+  "neg_polite": "विनम्र",
+  "neg_firm": "स्पष्ट",
+  "neg_clause": "सुझाया गया खंड",
+  "neg_fallback": "छोटा विकल्प",
+  "neg_builder_title": "बदलाव अनुरोध संदेश निर्माता",
+  "neg_compile": "संदेश बनाएँ",
+  "neg_copy": "संदेश कॉपी करें",
+  "neg_whatsapp": "WhatsApp संदेश"
 }

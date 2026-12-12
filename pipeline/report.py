@@ -190,6 +190,23 @@ class PriorityItem(BaseModel):
     kind: str = "flag"  # "flag" | "gap"
 
 
+class NegotiationItem(BaseModel):
+    id: str
+    template_id: str
+    title: str
+    clause_index: int | None = None
+    clause_number: str | None = None
+    source_label: str = ""
+    ask_polite: str
+    ask_firm: str
+    suggested_clause: str
+    fallback: str
+    reason_line: str
+    review_required: bool = True
+    drafted_by: str = "assistant"
+    tag: str = "draft wording"
+
+
 class SafetyReceipt(BaseModel):
     model_name: str = ""
     runtime_location: str = "on this laptop"
@@ -240,6 +257,7 @@ class Report(BaseModel):
     fact_sources: dict[str, int] = {}
     edited_facts: list[dict] = []
     priorities: list[PriorityItem] = []
+    negotiation: list[NegotiationItem] = []
     en_clauses: list[dict] = []
     doc_type: str = "rental_agreement"
     doc_type_banner: str | None = None

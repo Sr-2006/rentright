@@ -28,15 +28,17 @@ REVIEWED: dict[str, bool] = _GLOSSARY["_meta"]["reviewed"]
 
 ACTS = r"(?:Karnataka Rent (?:Act|Rules)(?:, \d{4})?|Model Tenancy Act(?:, \d{4})?|Transfer of Property Act(?:, \d{4})?|" \
        r"Indian Contract Act(?:, \d{4})?|Registration Act(?:, \d{4})?|Contract Act)"
-PROTECT = re.compile("|".join([
+PROTECT_PARTS = (
     ACTS,
+    r"\[[A-Z][A-Z0-9_]*\]",                                                                 # template placeholders [DAYS], [AMOUNT]
     r"\bss?\.\s?\d+[A-Za-z]?(?:\(\w+\))*(?:\s?(?:-|–|,|and)\s?\d*[A-Za-z]?(?:\(\w+\))*)*",  # s.106, ss.111, 114A
     r"\b(?:KRA|TPA|MTA|CA|RA)-[A-Za-z0-9-]+\b|\bREF-[A-Z-]+\b",                            # entry ids
     r"(?:Rs\.?\s?|₹\s?)[\d,]+(?:\.\d+)?(?:/-)?",                                           # amounts
     r"\b\d{4}-\d{2}-\d{2}\b",                                                              # ISO dates
     r"\b\d+(?:\.\d+)?\s?%",                                                                # percentages
     r"\b\d+(?:[.,]\d+)*\b",                                                                # other numbers
-]))
+)
+PROTECT = re.compile("|".join(PROTECT_PARTS))
 TOKEN = "QZ{}ZQ"
 ABBREV = {"rs", "s", "ss", "no", "mr", "mrs", "ms", "dr", "smt", "sri", "shri", "st", "vs", "etc", "e.g", "i.e"}
 
@@ -71,7 +73,7 @@ def glossary_misses(english: str, translated: str, lang: str) -> list[str]:
         want = TERMS[en].get(lang)
         if not want:
             continue
-        for m in re.finditer(r"\b" + re.escape(en) + r"\b", english, re.I):
+        for m in re.finditer(r"\b" + re.escape(en) + r"\b", english, re.IGNORECASE):
             if any(s < m.end() and m.start() < e for s, e in taken):
                 continue   # inside a longer term already checked
             taken.append((m.start(), m.end()))
@@ -248,6 +250,13 @@ class BaseTranslator:
         for pr in getattr(r, "priorities", []):
             pr.title = t(pr.title)
             pr.label_text = t(pr.label_text)
+        for neg in getattr(r, "negotiation", []):
+            neg.title = t(neg.title)
+            neg.ask_polite = t(neg.ask_polite)
+            neg.ask_firm = t(neg.ask_firm)
+            neg.suggested_clause = t(neg.suggested_clause)
+            neg.fallback = t(neg.fallback)
+            neg.reason_line = t(neg.reason_line)
         if getattr(r, "receipt", None):
             r.receipt.runtime_location = t(r.receipt.runtime_location)
             r.receipt.not_checked = [t(x) for x in r.receipt.not_checked]
@@ -267,7 +276,7 @@ class FakeTranslator(BaseTranslator):
         for s in sentences:
             for en, forms in TERMS.items():
                 if forms.get(tgt.code):
-                    s = re.sub(r"\b" + re.escape(en) + r"\b", forms[tgt.code], s, flags=re.I)
+                    s = re.sub(r"\b" + re.escape(en) + r"\b", forms[tgt.code], s, flags=re.IGNORECASE)
             out.append(f"[{tgt.native_name}] " + s)
         return out
 

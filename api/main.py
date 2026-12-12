@@ -841,6 +841,42 @@ def create_app(llm=None, translator=None) -> Starlette:
         rep = await _run_model(_report_sync, job, lang)
         return JSONResponse({"report": rep.model_dump(mode="json")})
 
+    async def negotiate_route(request: Request):
+        from pipeline.negotiation import compile_request_message
+        job_id = request.path_params["job_id"]
+        if not _JOB_ID_RX.fullmatch(job_id):
+            return err(400, "Invalid report id.", code="invalid_job_id")
+        job = state.store.get(job_id)
+        if job is None:
+            return err(404, "This report has expired or been deleted. Please upload again.", code="job_not_found")
+        if job.status != "done" or job.report is None:
+            return err(409, "Report is not ready yet.", code="not_ready")
+        try:
+            body = await request.json()
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
+            return err(400, "Invalid JSON request body.", code="invalid_json")
+        if not isinstance(body, dict):
+            return err(400, "Request body must be a JSON object.", code="invalid_json")
+        item_ids = body.get("item_ids") or []
+        if not isinstance(item_ids, list) or not all(isinstance(x, str) for x in item_ids):
+            return err(422, "item_ids must be a list of strings.", code="validation_error", field="item_ids")
+        tone = str(body.get("tone") or "polite")
+        if tone not in ("polite", "firm"):
+            tone = "polite"
+        lang = _validated_lang(body.get("lang"), "en")
+        if isinstance(lang, JSONResponse):
+            return lang
+        res = await _run_model(
+            lambda: compile_request_message(
+                job.report,
+                item_ids,
+                tone=tone,
+                lang=lang,
+                translator=state.translator,
+            )
+        )
+        return JSONResponse(res)
+
     async def law(request: Request):
         entry_id = request.path_params["entry_id"]
         if not re.fullmatch(r"[A-Za-z0-9-]+", entry_id):
@@ -1092,6 +1128,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/reports/{job_id}/print", print_report_route),
         Route("/api/reports/{job_id}/calendar.ics", calendar_ics),
         Route("/api/reports/{job_id}/facts", facts_edit, methods=["POST"]),
+        Route("/api/reports/{job_id}/negotiate", negotiate_route, methods=["POST"]),
         Route("/api/law/{entry_id}", law),
         Route("/api/coverage", coverage_route),
         Route("/api/myths", myths_list),

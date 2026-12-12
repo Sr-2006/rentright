@@ -258,6 +258,28 @@
       <button id="clauses-more" type="button" class="btn wide" hidden></button>
     </div>
 
+    <div id="neg-block" class="block" hidden>
+      <h2 data-t="neg_title"></h2>
+      <p class="muted" data-t="neg_note"></p>
+      <div id="neg-list"></div>
+      <div id="neg-builder" class="subblock">
+        <h3 data-t="neg_builder_title"></h3>
+        <div class="row-tools">
+          <label><input type="radio" name="neg-tone" value="polite" checked> <span data-t="neg_polite"></span></label>
+          <label><input type="radio" name="neg-tone" value="firm"> <span data-t="neg_firm"></span></label>
+          <button type="button" id="neg-compile" class="btn primary" data-t="neg_compile"></button>
+        </div>
+        <div id="neg-compiled" class="bilingual-wrap split" hidden>
+          <textarea id="neg-msg-en" rows="8" aria-label="Request message in English"></textarea>
+          <textarea id="neg-msg-tr" rows="8" aria-label="Request message translated" hidden></textarea>
+        </div>
+        <div class="row-tools">
+          <button type="button" id="neg-copy" class="btn" data-t="neg_copy" hidden></button>
+          <a id="neg-wa" class="btn" target="_blank" rel="noopener" data-t="neg_whatsapp" hidden></a>
+        </div>
+      </div>
+    </div>
+
     <div class="block">
       <h2 data-t="actions"></h2>
       <div class="actions">
@@ -352,6 +374,7 @@
     · <a id="open-evidence" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
   </nav>
 </footer>
+<script src="negotiation.js" defer></script>
 <script src="app.js"></script>
 </body>
 </html>

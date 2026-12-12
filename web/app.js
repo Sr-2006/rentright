@@ -664,6 +664,7 @@ function renderReport() {
 
   if (!r.clauses.some(c => c.status === state.filter) && state.filter !== "all") state.filter = r.summary.attention ? "attention" : r.summary.noting ? "noting" : "all";
   renderClauses();
+  if (window.renderNegotiation) window.renderNegotiation(r);
   $("#whatsapp").href = "#";
   $("#sheet").href = `api/reports/${state.job}/share`;
   if ($("#print-report")) $("#print-report").href = `api/reports/${state.job}/print?lang=${state.lang}`;
