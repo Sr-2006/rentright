@@ -155,5 +155,17 @@
   "area_hint_other": "Outside urban areas checked here; general central law rules still apply.",
   "demo_btn": "Try a sample agreement",
   "demo_synthetic_note": "Synthetic sample agreement loaded for testing (not a real contract).",
-  "translating_msg": "Translating…"
+  "translating_msg": "Translating…",
+  "progress_heading": "Checking your agreement",
+  "clause_progress": "Clause {done} of {total}",
+  "queue_ahead": "{n} check(s) ahead of yours",
+  "elapsed_label": "Elapsed: {s}s",
+  "eta_label": "Estimated left: {s}s",
+  "cancel_check": "Cancel check",
+  "still_checking": "Still checking the rest of the agreement…",
+  "net_retrying": "Connection lost, retrying…",
+  "net_failed": "Connection lost. Your photos are still on this phone: run it again.",
+  "expired_retry": "This check expired. Your photos are still on this phone: run it again.",
+  "watchdog_timeout": "This check took too long and stopped waiting. Your photos are still on this phone: run it again.",
+  "partial_title": "Early summary (still checking)"
 }

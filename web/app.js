@@ -143,6 +143,14 @@ function show(id) {
   state.screen = id;
   $$(".screen").forEach(s => { s.hidden = s.id !== id; });
   window.scrollTo(0, 0);
+  if (id !== "progress") {
+    clearPollTimer();
+    releaseWakeLock();
+  }
+  const hd = $(`#${id} .screen-heading`);
+  if (hd) {
+    try { hd.focus({ preventScroll: true }); } catch (e) { hd.focus(); }
+  }
   saveSession();
 }
 
@@ -367,7 +375,7 @@ async function submitCore(formEl) {
   state.job = j.job_id;
   saveSession();
   show("progress");
-  poll();
+  startPolling();
 }
 
 async function submit(ev) {
@@ -381,16 +389,184 @@ function renderStages(current = null, done = false) {
     el("li", { class: done || i < idx ? "done" : i === idx ? "active" : "", text: t(`stage_${s}`) })));
 }
 
-async function poll() {
-  const r = await fetch(`api/jobs/${state.job}`).then(x => x.json()).catch(() => null);
-  if (!r) return setTimeout(poll, 2000);
-  renderStages(r.stage, r.status === "done");
-  if (r.status === "failed") return fail((r.error && r.error.message) || r.error || "Failed");
-  if (r.status === "done") { state.warnings = r.warnings || []; await fetchReport(); show("report"); return; }
-  setTimeout(poll, 1500);
+let pollTimer = null;
+let wakeLockSentinel = null;
+const pollState = { delayMs: 1000, netErrors: 0, startedAt: 0, lastStage: null, lastBucket: -1, partialShown: false };
+
+function clearPollTimer() {
+  if (pollTimer !== null) { clearTimeout(pollTimer); pollTimer = null; }
 }
 
-function fail(msg) { $("#fail-msg").textContent = msg; show("failed"); }
+async function acquireWakeLock() {
+  try {
+    if (navigator.wakeLock && !wakeLockSentinel) {
+      wakeLockSentinel = await navigator.wakeLock.request("screen");
+    }
+  } catch (e) { /* ignored when unsupported or denied */ }
+}
+
+function releaseWakeLock() {
+  try {
+    if (wakeLockSentinel) { wakeLockSentinel.release(); wakeLockSentinel = null; }
+  } catch (e) { wakeLockSentinel = null; }
+}
+
+function resetPollState() {
+  clearPollTimer();
+  pollState.delayMs = 1000;
+  pollState.netErrors = 0;
+  pollState.startedAt = Date.now();
+  pollState.lastStage = null;
+  pollState.lastBucket = -1;
+  pollState.partialShown = false;
+  if ($("#progress-bar")) $("#progress-bar").value = 0;
+  if ($("#progress-detail")) $("#progress-detail").textContent = "";
+  if ($("#queue-pos")) { $("#queue-pos").textContent = ""; $("#queue-pos").hidden = true; }
+  if ($("#progress-timing")) $("#progress-timing").textContent = "";
+  if ($("#net-status")) { $("#net-status").textContent = ""; $("#net-status").hidden = true; }
+  if ($("#progress-live")) $("#progress-live").textContent = "";
+  if ($("#partial-preview")) $("#partial-preview").hidden = true;
+}
+
+function startPolling() {
+  resetPollState();
+  acquireWakeLock();
+  poll();
+}
+
+function announceLive(stage, pct) {
+  const bucket = Math.floor(Math.max(0, Math.min(100, pct)) / 25) * 25;
+  if (stage !== pollState.lastStage || bucket > pollState.lastBucket) {
+    pollState.lastStage = stage;
+    pollState.lastBucket = Math.max(pollState.lastBucket, bucket);
+    const live = $("#progress-live");
+    if (live) live.textContent = `${t(`stage_${stage}`)} (${bucket}%)`;
+  }
+}
+
+async function fetchPartialReport() {
+  try {
+    const res = await fetch(`api/reports/${state.job}?partial=1&lang=${state.lang}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const rep = data && data.report;
+    if (!rep) return;
+    pollState.partialShown = true;
+    const box = $("#partial-preview");
+    if (!box) return;
+    box.hidden = false;
+    if ($("#partial-gate")) $("#partial-gate").textContent = (rep.gate && rep.gate.text) || "";
+    const kf = rep.key_facts || {};
+    const pf = $("#partial-facts");
+    if (pf) {
+      pf.replaceChildren(
+        el("dt", { text: t("f_rent") }), el("dd", { text: money(kf.monthly_rent) }),
+        el("dt", { text: t("f_deposit") }), el("dd", { text: money(kf.deposit) }),
+      );
+    }
+    if ($("#partial-notes") && rep.summary) {
+      $("#partial-notes").textContent = rep.summary.notes ? t("vague_notes", { n: rep.summary.notes }) : "";
+    }
+  } catch (e) { /* non-fatal */ }
+}
+
+async function cancelJob() {
+  const jid = state.job;
+  clearPollTimer();
+  releaseWakeLock();
+  state.job = null;
+  saveSession();
+  if (jid) fetch(`api/jobs/${jid}/cancel`, { method: "POST" }).catch(() => null);
+  show("start");
+}
+
+async function poll() {
+  if (!state.job || state.screen !== "progress") return;
+  const timeoutS = (state.healthData && state.healthData.job_timeout_s) || 900;
+  const watchdogMs = (typeof window.RR_WATCHDOG_MS === "number") ? window.RR_WATCHDOG_MS : (timeoutS + 60) * 1000;
+  if (Date.now() - pollState.startedAt >= watchdogMs) {
+    clearPollTimer();
+    return fail(t("watchdog_timeout"));
+  }
+
+  let res;
+  try {
+    res = await fetch(`api/jobs/${state.job}`);
+  } catch (e) {
+    pollState.netErrors += 1;
+    if (pollState.netErrors >= 3) {
+      clearPollTimer();
+      return fail(t("net_failed"));
+    }
+    if ($("#net-status")) { $("#net-status").textContent = t("net_retrying"); $("#net-status").hidden = false; }
+    pollState.delayMs = Math.min(5000, Math.round(pollState.delayMs * 1.5));
+    pollTimer = setTimeout(poll, pollState.delayMs);
+    return;
+  }
+
+  if (res.status === 404) {
+    clearPollTimer();
+    return fail(t("expired_retry"));
+  }
+  if (!res.ok) {
+    pollState.netErrors += 1;
+    if (pollState.netErrors >= 3) {
+      clearPollTimer();
+      return fail(t("net_failed"));
+    }
+    if ($("#net-status")) { $("#net-status").textContent = t("net_retrying"); $("#net-status").hidden = false; }
+    pollState.delayMs = Math.min(5000, Math.round(pollState.delayMs * 1.5));
+    pollTimer = setTimeout(poll, pollState.delayMs);
+    return;
+  }
+
+  const r = await res.json().catch(() => null);
+  if (!r) {
+    pollState.delayMs = Math.min(5000, Math.round(pollState.delayMs * 1.5));
+    pollTimer = setTimeout(poll, pollState.delayMs);
+    return;
+  }
+
+  pollState.netErrors = 0;
+  if ($("#net-status")) $("#net-status").hidden = true;
+  renderStages(r.stage, r.status === "done");
+
+  const done = Number(r.done || 0);
+  const total = Math.max(1, Number(r.total || 1));
+  const pct = Math.min(100, Math.round((done / total) * 100));
+  if ($("#progress-bar")) $("#progress-bar").value = pct;
+  if ($("#progress-detail")) $("#progress-detail").textContent = t("clause_progress", { done, total });
+  const qp = $("#queue-pos");
+  if (qp) {
+    if (r.queue_position && r.queue_position > 0) {
+      qp.textContent = t("queue_ahead", { n: r.queue_position });
+      qp.hidden = false;
+    } else {
+      qp.hidden = true;
+    }
+  }
+  const timingParts = [];
+  if (typeof r.elapsed_s === "number") timingParts.push(t("elapsed_label", { s: Math.round(r.elapsed_s) }));
+  if (typeof r.eta_s === "number") timingParts.push(t("eta_label", { s: Math.round(r.eta_s) }));
+  if ($("#progress-timing")) $("#progress-timing").textContent = timingParts.join(" · ");
+
+  announceLive(r.stage || "checking_law", pct);
+  if (r.partial_ready && !pollState.partialShown) fetchPartialReport();
+
+  if (r.status === "failed") { clearPollTimer(); return fail((r.error && r.error.message) || r.error || "Failed"); }
+  if (r.status === "done") {
+    clearPollTimer();
+    releaseWakeLock();
+    state.warnings = r.warnings || [];
+    await fetchReport();
+    show("report");
+    return;
+  }
+  pollState.delayMs = (r.stage !== pollState.lastStage) ? 1000 : Math.min(5000, Math.round(pollState.delayMs * 1.5));
+  pollTimer = setTimeout(poll, pollState.delayMs);
+}
+
+function fail(msg) { clearPollTimer(); releaseWakeLock(); $("#fail-msg").textContent = msg; show("failed"); }
 
 async function fetchReport() {
   const res = await fetch(`api/reports/${state.job}?lang=${state.lang}`);
@@ -854,7 +1030,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#copy").addEventListener("click", async () => { await copy(state.shareText || ""); $("#copy").textContent = t("copied"); setTimeout(() => { $("#copy").textContent = t("copy_questions"); }, 1500); });
   $("#ask").addEventListener("submit", ask);
   if ($("#myth-form")) $("#myth-form").addEventListener("submit", checkMyth);
+  if ($("#cancel-job")) $("#cancel-job").addEventListener("click", cancelJob);
   $("#delete").addEventListener("click", del);
+  window.addEventListener("beforeunload", e => {
+    if (state.screen === "progress" && !navigator.webdriver) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
 
   const browser = (navigator.language || "en").slice(0, 2);
   await loadLang(store("rr-lang") || (LANGS[browser] ? browser : "en"));
@@ -889,7 +1072,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sess.job && (sess.screen === "progress" || sess.screen === "report")) {
       state.job = sess.job;
       show("progress");
-      poll();
+      startPolling();
     }
   } else {
     selectTab("photos");

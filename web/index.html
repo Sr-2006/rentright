@@ -32,6 +32,7 @@
 <main id="app">
   <!-- Start: add the agreement and answer three questions -->
   <section id="start" class="screen">
+    <h1 id="start-heading" class="screen-heading sr-only" tabindex="-1" data-t="app_name"></h1>
     <p class="tagline" data-t="tagline"></p>
 
     <div id="preflight" class="block preflight" role="region" aria-live="polite"></div>
@@ -121,13 +122,28 @@
 
   <!-- Progress -->
   <section id="progress" class="screen" hidden>
+    <h2 id="progress-heading" class="screen-heading" tabindex="-1" data-t="progress_heading"></h2>
+    <div id="progress-live" role="status" aria-live="polite" class="sr-only"></div>
+    <progress id="progress-bar" max="100" value="0"></progress>
+    <p id="progress-detail" class="muted"></p>
+    <p id="queue-pos" class="muted" hidden></p>
+    <p id="progress-timing" class="muted"></p>
+    <p id="net-status" class="warn" hidden></p>
     <ol class="stages" id="stages"></ol>
+    <button type="button" id="cancel-job" class="btn" data-t="cancel_check"></button>
     <p class="muted" data-t="working_note"></p>
+    <div id="partial-preview" class="block" hidden>
+      <h3 data-t="partial_title"></h3>
+      <p id="partial-badge" class="warn" data-t="still_checking"></p>
+      <p id="partial-gate" class="gate"></p>
+      <dl id="partial-facts" class="facts"></dl>
+      <p id="partial-notes" class="muted"></p>
+    </div>
   </section>
 
   <!-- Failure -->
   <section id="failed" class="screen" hidden>
-    <h2 data-t="failed"></h2>
+    <h2 id="failed-heading" class="screen-heading" tabindex="-1" data-t="failed"></h2>
     <p id="fail-msg" class="error"></p>
     <div class="actions">
       <button type="button" id="retry-same" class="btn primary" data-t="retry_same_photos"></button>
@@ -140,7 +156,7 @@
     <div class="summary">
       <p id="report-demo-note" class="muted" hidden data-t="demo_synthetic_note"></p>
       <p id="degraded-banner" class="warn" hidden></p>
-      <h2 data-t="summary_title"></h2>
+      <h2 id="report-heading" class="screen-heading" tabindex="-1" data-t="summary_title"></h2>
       <div class="counts">
         <button type="button" class="count attention" data-filter="attention"><b id="n-attention">0</b><span data-t="need_attention"></span></button>
         <button type="button" class="count noting" data-filter="noting"><b id="n-noting">0</b><span data-t="worth_noting"></span></button>

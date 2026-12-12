@@ -814,7 +814,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         })
 
     def _health_sync() -> dict:
-        out = {"llm": {}, "translator": {}, "ocr": {}}
+        out = {"llm": {}, "translator": {}, "ocr": {}, "job_timeout_s": job_timeout_s()}
         try:
             c = state.llm
             out["llm"] = {"provider": c.provider, "model": c.model, "ok": True}
