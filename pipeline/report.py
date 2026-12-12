@@ -120,6 +120,7 @@ class Report(BaseModel):
     disclaimer: str = DISCLAIMER
     notifications_note: str = NOTIFICATIONS_NOTE
     scope_note: str | None = None
+    masking_counts: dict[str, int] = {}
     model: dict = {}
     seconds: float = 0.0
 

@@ -146,6 +146,7 @@ def analyse(text: str, answers: Answers, llm, translator=None, language: str = "
                     summary=summary, key_facts=kf, clauses=out_clauses,
                     agreement_flags=flags_by_clause.get(None, []), problems=problems,
                     analysed_on_translation=on_translation,
+                    masking_counts=dict(masked.counts),
                     model={"provider": getattr(llm, "provider", "?"), "model": getattr(llm, "model", "?"),
                            "calls": getattr(llm, "calls", 0), "dropped_flags": dropped})
     if answers.area == "other":

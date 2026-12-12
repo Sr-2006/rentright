@@ -100,6 +100,7 @@ def label_for(label_text: str, lang: str) -> str:
 class BaseTranslator:
     """Translates between English and any language in the registry."""
     name = "base"
+    is_local = True
 
     def __init__(self):
         self._cache: dict[tuple[str, str, str], str] = {}
@@ -113,10 +114,22 @@ class BaseTranslator:
     def supports(self, lang: str) -> bool:
         return get(lang).indictrans is not None
 
+    def _guard_non_local(self, text: str) -> None:
+        if not self.is_local:
+            from pipeline.llm.base import UnmaskedInputError
+            from pipeline.masking import find_personal_data
+            found = find_personal_data(text)
+            if found:
+                log.warning("refusing unmasked text to %s translator: kinds=%s", self.name, ",".join(found))
+                raise UnmaskedInputError(
+                    f"Personal details ({', '.join(found)}) could not be hidden safely before translation."
+                )
+
     def translate(self, text: str, lang: str) -> str:
         """English into the given language, keeping protected tokens intact."""
         if lang == "en" or not text or not text.strip():
             return text
+        self._guard_non_local(text)
         target, english = get(lang), get("en")
         key = (lang, "out", text)
         if key in self._cache:
@@ -144,6 +157,7 @@ class BaseTranslator:
         source = get(lang) if lang else detect(text)
         if source is None or source.code == "en":
             return text
+        self._guard_non_local(text)
         key = (source.code, "in", text)
         if key not in self._cache:
             prot, found = protect(text)
@@ -239,6 +253,7 @@ class IndicTrans2Translator(BaseTranslator):
 class GeminiTranslator(BaseTranslator):
     """Optional cloud translator (TRANSLATOR=gemini)."""
     name = "gemini"
+    is_local = False
 
     def __init__(self):
         super().__init__()

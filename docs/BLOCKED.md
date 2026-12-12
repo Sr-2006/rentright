@@ -6,3 +6,4 @@ Items that cannot be verified on this machine (or external dependencies unavaila
 - **Real Ollama LLM (`--mode live`, `tools/record_cassette.py`)**: Live evaluation with an actual local Ollama model is not executed unless `RR_LIVE=1` and a model is configured in `.env`.
 - **Real IndicTrans2 model**: `requirements-translation.txt` (`torch`, `transformers`, `IndicTransToolkit`) is not installed in `.venv` for offline CI; tests use `FakeTranslator`.
 - **Human reviews**: Native-speaker translation review (`docs/NATIVE_REVIEW.md`) and law-student review (`docs/LAWYER_REVIEW.md`) require human sign-off.
+- **Unmarked non-Latin personal names (WP-03)**: Non-Latin names preceded by script honorifics or relation words listed in `i18n/languages.py` are masked; bare non-Latin names without honorifics or relation words are not reliably distinguishable from common nouns and remain a known limitation.

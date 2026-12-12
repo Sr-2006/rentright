@@ -51,7 +51,10 @@ class BaseLLM:
                       schema: Type[M]) -> M:
         found = find_personal_data(user)
         if found:
-            raise UnmaskedInputError(f"refusing to send unmasked {', '.join(found)} to the model")
+            log.warning("refusing unmasked input to %s: kinds=%s", self.provider, ",".join(found))
+            raise UnmaskedInputError(
+                f"Personal details ({', '.join(found)}) could not be hidden safely, so the check was stopped."
+            )
         json_schema = schema.model_json_schema()
         system_full = (system.rstrip() + "\n\nReply with JSON only, matching this JSON schema:\n"
                        + json.dumps(json_schema, ensure_ascii=False))
@@ -67,6 +70,12 @@ class BaseLLM:
         last_err: Exception | None = None
         prompt = user
         for attempt in range(2):
+            found_prompt = find_personal_data(prompt)
+            if found_prompt:
+                log.warning("refusing unmasked prompt to %s: kinds=%s", self.provider, ",".join(found_prompt))
+                raise UnmaskedInputError(
+                    f"Personal details ({', '.join(found_prompt)}) could not be hidden safely, so the check was stopped."
+                )
             raw = self._call_with_backoff(system_full, prompt, json_schema)
             try:
                 result = schema.model_validate_json(_strip_fences(raw))

@@ -18,6 +18,8 @@ class Language:
     digits: str | None       # the script's own digits, in order 0-9
     locale: str          # for date formatting in the browser
     tesseract: str | None    # OCR language pack name, None for English (always present as "eng")
+    honorifics: tuple[str, ...] = ()
+    relation_words: tuple[str, ...] = ()
 
     def share_of(self, text: str) -> float:
         """How much of the text is written in this language's script (0 to 1)."""
@@ -45,11 +47,31 @@ def digits(zero: int) -> str:
 
 LANGUAGES: dict[str, Language] = {
     "en": Language("en", "English", "English", None, None, None, "en-IN", None),
-    "kn": Language("kn", "Kannada", "ಕನ್ನಡ", "kan_Knda", block(0x0C80), digits(0x0CE6), "kn-IN", "kan"),
-    "hi": Language("hi", "Hindi", "हिंदी", "hin_Deva", block(0x0900), digits(0x0966), "hi-IN", "hin"),
-    "te": Language("te", "Telugu", "తెలుగు", "tel_Telu", block(0x0C00), digits(0x0C66), "te-IN", "tel"),
-    "ta": Language("ta", "Tamil", "தமிழ்", "tam_Taml", block(0x0B80), digits(0x0BE6), "ta-IN", "tam"),
-    "ml": Language("ml", "Malayalam", "മലയാളം", "mal_Mlym", block(0x0D00), digits(0x0D66), "ml-IN", "mal"),
+    "kn": Language(
+        "kn", "Kannada", "ಕನ್ನಡ", "kan_Knda", block(0x0C80), digits(0x0CE6), "kn-IN", "kan",
+        honorifics=("ಶ್ರೀಮತಿ", "ಶ್ರೀ", "ಕುಮಾರಿ", "ಡಾ."),
+        relation_words=("ಮಗ", "ಮಗಳು", "ಪತ್ನಿ", "ಪತಿ"),
+    ),
+    "hi": Language(
+        "hi", "Hindi", "हिंदी", "hin_Deva", block(0x0900), digits(0x0966), "hi-IN", "hin",
+        honorifics=("श्रीमती", "श्री", "सुश्री", "कुमारी", "डॉ."),
+        relation_words=("पुत्र", "पुत्री", "पत्नी", "पति"),
+    ),
+    "te": Language(
+        "te", "Telugu", "తెలుగు", "tel_Telu", block(0x0C00), digits(0x0C66), "te-IN", "tel",
+        honorifics=("శ్రీమతి", "శ్రీ", "కుమారి", "డా."),
+        relation_words=("కుమారుడు", "కుమార్తె", "భార్య"),
+    ),
+    "ta": Language(
+        "ta", "Tamil", "தமிழ்", "tam_Taml", block(0x0B80), digits(0x0BE6), "ta-IN", "tam",
+        honorifics=("திருமதி", "திரு", "செல்வி", "டாக்டர்"),
+        relation_words=("மகன்", "மகள்", "மனைவி"),
+    ),
+    "ml": Language(
+        "ml", "Malayalam", "മലയാളം", "mal_Mlym", block(0x0D00), digits(0x0D66), "ml-IN", "mal",
+        honorifics=("ശ്രീമതി", "ശ്രീ", "കുമാരി", "ഡോ."),
+        relation_words=("മകൻ", "മകൾ", "ഭാര്യ"),
+    ),
 }
 
 CODES = list(LANGUAGES)
