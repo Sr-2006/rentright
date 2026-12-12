@@ -30,76 +30,51 @@ function openIDB() {
   });
 }
 
-async function idbSavePages(pages) {
+async function idbTx(mode, fn) {
   try {
     const db = await openIDB();
-    const tx = db.transaction(IDB_STORE, "readwrite");
-    const items = pages.map(p => ({
-      name: p.name || (p.file && p.file.name) || "page.jpg",
-      origBlob: p.file,
-      uploadBlob: p.uploadBlob || p.file,
-      quality: p.quality || "sharp",
-      isImage: !!p.isImage,
-    }));
-    tx.objectStore(IDB_STORE).put({ savedAt: Date.now(), items }, "current");
-  } catch (e) { /* ignore storage restrictions */ }
+    return await fn(db.transaction(IDB_STORE, mode).objectStore(IDB_STORE));
+  } catch (e) { return null; }
 }
+
+const idbSavePages = pages => idbTx("readwrite", s => s.put({
+  savedAt: Date.now(),
+  items: pages.map(p => ({ name: p.name || p.file?.name || "page.jpg", origBlob: p.file, uploadBlob: p.uploadBlob || p.file, quality: p.quality || "sharp", isImage: !!p.isImage })),
+}, "current"));
 
 async function idbLoadPages() {
-  try {
-    const db = await openIDB();
-    return await new Promise(resolve => {
-      const tx = db.transaction(IDB_STORE, "readonly");
-      const req = tx.objectStore(IDB_STORE).get("current");
-      req.onsuccess = () => {
-        const rec = req.result;
-        if (!rec || (Date.now() - rec.savedAt > TTL_MS)) { idbClearPages(); resolve([]); return; }
-        resolve(rec.items || []);
-      };
-      req.onerror = () => resolve([]);
-    });
-  } catch (e) { return []; }
+  return (await idbTx("readonly", st => new Promise(res => {
+    const req = st.get("current");
+    req.onsuccess = () => {
+      const rec = req.result;
+      if (!rec || Date.now() - rec.savedAt > TTL_MS) { idbClearPages(); res([]); } else res(rec.items || []);
+    };
+    req.onerror = () => res([]);
+  }))) || [];
 }
 
-async function idbClearPages() {
-  try {
-    const db = await openIDB();
-    db.transaction(IDB_STORE, "readwrite").objectStore(IDB_STORE).delete("current");
-  } catch (e) { /* ignore */ }
-}
+const idbClearPages = () => idbTx("readwrite", s => s.delete("current"));
 
 function saveSession() {
   try {
     const q = $("#questions");
-    const payload = {
-      savedAt: Date.now(),
-      job: state.job,
-      screen: state.screen,
-      activeTab: state.activeTab,
-      text: $("#text") ? $("#text").value : "",
-      rent: q ? q.rent.value : "",
-      age: q ? q.age.value : "unknown",
-      exact_year: $("#exact-year") ? $("#exact-year").value : "",
-      area: q ? q.area.value : "bengaluru",
-      use: q ? q.use.value : "residential",
-    };
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(payload));
-  } catch (e) { /* ignore */ }
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+      savedAt: Date.now(), job: state.job, screen: state.screen, activeTab: state.activeTab,
+      text: $("#text")?.value || "", rent: q ? q.rent.value : "", age: q ? q.age.value : "unknown",
+      exact_year: $("#exact-year")?.value || "", area: q ? q.area.value : "bengaluru", use: q ? q.use.value : "residential",
+    }));
+  } catch (e) {}
 }
 
 function loadSession() {
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const s = JSON.parse(raw);
-    if (!s.savedAt || (Date.now() - s.savedAt > TTL_MS)) { sessionStorage.removeItem(SESSION_KEY); return null; }
+    const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+    if (!s || !s.savedAt || Date.now() - s.savedAt > TTL_MS) { sessionStorage.removeItem(SESSION_KEY); return null; }
     return s;
   } catch (e) { return null; }
 }
 
-function clearSession() {
-  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
-}
+function clearSession() { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {} }
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -323,17 +298,22 @@ function move(i, d) {
   idbSavePages(state.pages);
 }
 
+const setT = (sel, txt, hid) => {
+  const n = $(sel);
+  if (!n) return;
+  if (txt !== undefined) n.textContent = txt;
+  if (hid !== undefined) n.hidden = hid;
+};
+
 function clearFieldErrors() {
   $$("[data-field-error]").forEach(n => { n.textContent = ""; n.hidden = true; });
-  const fe = $("#form-error");
-  if (fe) { fe.textContent = ""; fe.hidden = true; }
+  setT("#form-error", "", true);
 }
 
 function showFieldError(field, msg) {
-  const target = field ? $(`[data-field-error="${field}"]`) : null;
-  if (target) { target.textContent = msg; target.hidden = false; return; }
-  const fe = $("#form-error");
-  if (fe) { fe.textContent = msg; fe.hidden = false; }
+  const tgt = field ? `[data-field-error="${field}"]` : "#form-error";
+  if ($(tgt)) setT(tgt, msg, false);
+  else setT("#form-error", msg, false);
 }
 
 /* ---------- submit and progress ---------- */
@@ -399,39 +379,17 @@ let pollTimer = null;
 let wakeLockSentinel = null;
 const pollState = { delayMs: 1000, netErrors: 0, startedAt: 0, lastStage: null, lastBucket: -1, partialShown: false };
 
-function clearPollTimer() {
-  if (pollTimer !== null) { clearTimeout(pollTimer); pollTimer = null; }
-}
-
-async function acquireWakeLock() {
-  try {
-    if (navigator.wakeLock && !wakeLockSentinel) {
-      wakeLockSentinel = await navigator.wakeLock.request("screen");
-    }
-  } catch (e) { /* ignored when unsupported or denied */ }
-}
-
-function releaseWakeLock() {
-  try {
-    if (wakeLockSentinel) { wakeLockSentinel.release(); wakeLockSentinel = null; }
-  } catch (e) { wakeLockSentinel = null; }
-}
+const clearPollTimer = () => { if (pollTimer !== null) { clearTimeout(pollTimer); pollTimer = null; } };
+async function acquireWakeLock() { try { if (navigator.wakeLock && !wakeLockSentinel) wakeLockSentinel = await navigator.wakeLock.request("screen"); } catch (e) {} }
+function releaseWakeLock() { try { wakeLockSentinel?.release(); } catch (e) {} wakeLockSentinel = null; }
 
 function resetPollState() {
   clearPollTimer();
-  pollState.delayMs = 1000;
-  pollState.netErrors = 0;
-  pollState.startedAt = Date.now();
-  pollState.lastStage = null;
-  pollState.lastBucket = -1;
-  pollState.partialShown = false;
+  Object.assign(pollState, { delayMs: 1000, netErrors: 0, startedAt: Date.now(), lastStage: null, lastBucket: -1, partialShown: false });
   if ($("#progress-bar")) $("#progress-bar").value = 0;
-  if ($("#progress-detail")) $("#progress-detail").textContent = "";
-  if ($("#queue-pos")) { $("#queue-pos").textContent = ""; $("#queue-pos").hidden = true; }
-  if ($("#progress-timing")) $("#progress-timing").textContent = "";
-  if ($("#net-status")) { $("#net-status").textContent = ""; $("#net-status").hidden = true; }
-  if ($("#progress-live")) $("#progress-live").textContent = "";
-  if ($("#partial-preview")) $("#partial-preview").hidden = true;
+  ["#progress-detail", "#progress-timing", "#progress-live"].forEach(s => setT(s, ""));
+  ["#queue-pos", "#net-status"].forEach(s => setT(s, "", true));
+  setT("#partial-preview", undefined, true);
 }
 
 function startPolling() {
@@ -601,28 +559,21 @@ function renderReport() {
     mpb.hidden = !mp.length;
     mpl.replaceChildren(...mp.map(w => el("li", { text: w })));
   }
-  $("#n-attention").textContent = r.summary.attention;
-  $("#n-noting").textContent = r.summary.noting;
-  $("#n-standard").textContent = r.summary.standard;
-  const ap = $("#n-attention-pending");
-  if (ap) {
-    ap.hidden = !r.summary.attention_pending;
-    if (r.summary.attention_pending) ap.textContent = t("attention_pending_note", { n: r.summary.attention_pending });
-  }
-  $("#gate").textContent = r.gate.text;
+  setT("#n-attention", r.summary.attention);
+  setT("#n-noting", r.summary.noting);
+  setT("#n-standard", r.summary.standard);
+  setT("#n-attention-pending", r.summary.attention_pending ? t("attention_pending_note", { n: r.summary.attention_pending }) : "", !r.summary.attention_pending);
+  setT("#gate", r.gate.text);
   const wl = $("#which-law");
   if (wl && r.which_law) {
     wl.hidden = false;
-    $("#wl-applies").textContent = r.which_law.applies_line || "";
-    $("#wl-why").textContent = r.which_law.why_line || "";
-    $("#wl-rent-src").textContent = r.which_law.rent_source_note || "";
-    $("#wl-still").replaceChildren(
-      ...(r.which_law.still_applies || []).map(a => el("li", { text: `${a.act} (${a.sections})` })),
-    );
+    setT("#wl-applies", r.which_law.applies_line || "");
+    setT("#wl-why", r.which_law.why_line || "");
+    setT("#wl-rent-src", r.which_law.rent_source_note || "");
+    $("#wl-still").replaceChildren(...(r.which_law.still_applies || []).map(a => el("li", { text: `${a.act} (${a.sections})` })));
   }
-  $("#n-notes").textContent = r.summary.notes ? t("vague_notes", { n: r.summary.notes }) : "";
-  const ng = $("#n-gaps");
-  if (ng) ng.textContent = r.summary.gaps_count ? t("gaps_summary", { n: r.summary.gaps_count }) : "";
+  setT("#n-notes", r.summary.notes ? t("vague_notes", { n: r.summary.notes }) : "");
+  setT("#n-gaps", r.summary.gaps_count ? t("gaps_summary", { n: r.summary.gaps_count }) : "");
   const gb = $("#gaps-block");
   if (gb) {
     const gaps = r.gaps || [];
@@ -708,10 +659,7 @@ function renderReport() {
       el("strong", { text: mc.claim }),
       el("p", { text: mc.verdict_text }),
       mc.caveat ? el("p", { class: "muted", text: mc.caveat }) : null,
-      ...(mc.citations || []).map(ci => ci.kind === "law"
-        ? el("button", { type: "button", class: "cite-btn", text: ci.title, onclick: () => openLaw(ci) })
-        : el("span", { class: "ref-note", text: t("reference_pattern") })),
-    )));
+      ...citeNodes(mc.citations))));
   }
 
   if (!r.clauses.some(c => c.status === state.filter) && state.filter !== "all") state.filter = r.summary.attention ? "attention" : r.summary.noting ? "noting" : "all";
@@ -731,73 +679,53 @@ function renderReport() {
 }
 
 function renderConfirmFacts(r) {
-  const card = $("#confirm-facts-card");
-  const list = $("#confirm-facts-list");
+  const card = $("#confirm-facts-card"), list = $("#confirm-facts-list");
   if (!card || !list) return;
-  const k = r.key_facts || {};
-  const srcs = r.fact_sources || {};
+  const k = r.key_facts || {}, srcs = r.fact_sources || {};
   const confirmFields = new Set((r.confirm_items || []).map(x => x.field));
   if (r.rent_conflict) confirmFields.add("monthly_rent");
   const editedSet = new Set((r.edited_facts || []).map(x => x.field));
+  const fMo = v => v != null ? t("months", { n: v }) : t("not_stated");
+  const fDay = v => v != null ? t("days", { n: v }) : t("not_stated");
   const rowsSpec = [
-    { field: "monthly_rent", srcKey: "rent", label: t("f_rent"), val: k.monthly_rent, fmt: v => money(v), type: "number" },
-    { field: "deposit", srcKey: "deposit", label: t("f_deposit"), val: k.deposit, fmt: v => money(v), type: "number" },
-    { field: "start_date", srcKey: "term", label: t("f_start_date"), val: k.start_date, fmt: v => v ? fmtDate(v) : t("not_stated"), type: "date" },
-    { field: "term_months", srcKey: "term", label: t("f_term_months"), val: k.term_months, fmt: v => v != null ? t("months", { n: v }) : t("not_stated"), type: "number" },
-    { field: "lock_in_months", srcKey: "lock_in", label: t("f_lock_in"), val: k.lock_in_months, fmt: v => v != null ? t("months", { n: v }) : t("not_stated"), type: "number" },
-    { field: "tenant_notice_days", srcKey: "notice", label: t("f_tenant_notice"), val: k.tenant_notice_days, fmt: v => v != null ? t("days", { n: v }) : t("not_stated"), type: "number" },
-    { field: "landlord_notice_days", srcKey: "notice", label: t("f_landlord_notice"), val: k.landlord_notice_days, fmt: v => v != null ? t("days", { n: v }) : t("not_stated"), type: "number" },
-    { field: "escalation_pct", srcKey: "escalation", label: t("f_increase"), val: k.escalation_pct, fmt: v => v != null ? `${v}%` : t("not_stated"), type: "number" },
+    ["monthly_rent", "rent", "f_rent", money, "number"],
+    ["deposit", "deposit", "f_deposit", money, "number"],
+    ["start_date", "term", "f_start_date", v => v ? fmtDate(v) : t("not_stated"), "date"],
+    ["term_months", "term", "f_term_months", fMo, "number"],
+    ["lock_in_months", "lock_in", "f_lock_in", fMo, "number"],
+    ["tenant_notice_days", "notice", "f_tenant_notice", fDay, "number"],
+    ["landlord_notice_days", "notice", "f_landlord_notice", fDay, "number"],
+    ["escalation_pct", "escalation", "f_increase", v => v != null ? `${v}%` : t("not_stated"), "number"],
   ];
   card.hidden = false;
-  list.replaceChildren(...rowsSpec.map(row => {
-    const isWarn = confirmFields.has(row.field);
-    const isEdited = editedSet.has(row.field);
-    const cIdx = srcs[row.srcKey];
+  list.replaceChildren(...rowsSpec.map(([field, srcKey, lbl, fmt, type]) => {
+    const val = k[field], isWarn = confirmFields.has(field), isEdited = editedSet.has(field), cIdx = srcs[srcKey];
     const boxes = cIdx !== undefined ? (state.data.boxes[`c${cIdx}`] || null) : null;
-    const editorWrap = el("div", { class: "confirm-row", hidden: true });
-    const inp = el("input", { name: `edit_${row.field}`, type: row.type, value: row.val != null ? String(row.val) : "" });
+    const inp = el("input", { name: `edit_${field}`, type, value: val != null ? String(val) : "" });
     const errMsg = el("span", { class: "error", hidden: true });
-    const saveBtn = el("button", {
-      type: "button", class: "btn primary", "data-save-field": row.field, text: t("save_btn"),
-      onclick: async () => {
-        errMsg.hidden = true;
-        const raw = inp.value.trim();
-        const parsed = raw === "" ? null : (row.type === "date" ? raw : Number(raw));
-        const res = await fetch(`api/reports/${state.job}/facts?lang=${state.lang}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ [row.field]: parsed }),
-        });
-        const j = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          errMsg.textContent = (j.error && j.error.message) || `Error ${res.status}`;
-          errMsg.hidden = false;
-          return;
-        }
-        state.data.report = j.report;
-        renderReport();
-      },
-    });
-    const cancelBtn = el("button", { type: "button", class: "btn", text: t("cancel_btn"), onclick: () => { editorWrap.hidden = true; } });
-    editorWrap.append(inp, saveBtn, cancelBtn, errMsg);
-    const det = el("details", { class: `confirm-item ${isWarn ? "confirm-warn" : ""}`, open: isWarn },
-      el("summary", {},
-        el("strong", { text: `${row.label}: ` }),
-        el("span", { text: row.fmt(row.val) }),
-        isEdited ? el("span", { class: "edited-badge", text: t("edited_by_you") }) : null),
+    const editorWrap = el("div", { class: "confirm-row", hidden: true },
+      inp,
+      el("button", {
+        type: "button", class: "btn primary", "data-save-field": field, text: t("save_btn"),
+        onclick: async () => {
+          errMsg.hidden = true;
+          const raw = inp.value.trim();
+          const parsed = raw === "" ? null : (type === "date" ? raw : Number(raw));
+          const res = await fetch(`api/reports/${state.job}/facts?lang=${state.lang}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [field]: parsed }) });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) { errMsg.textContent = (j.error && j.error.message) || `Error ${res.status}`; errMsg.hidden = false; return; }
+          state.data.report = j.report;
+          renderReport();
+        },
+      }),
+      el("button", { type: "button", class: "btn", text: t("cancel_btn"), onclick: () => { editorWrap.hidden = true; } }),
+      errMsg);
+    return el("details", { class: `confirm-item ${isWarn ? "confirm-warn" : ""}`, open: isWarn },
+      el("summary", {}, el("strong", { text: `${t(lbl)}: ` }), el("span", { text: fmt(val) }), isEdited ? el("span", { class: "edited-badge", text: t("edited_by_you") }) : null),
       el("div", { class: "row-tools" },
-        cIdx !== undefined ? el("button", {
-          type: "button", class: "btn",
-          text: boxes ? t("show_on_page") : t("clause_n", { n: cIdx }),
-          onclick: () => boxes ? showPage(boxes) : jumpToClause(cIdx),
-        }) : null,
-        el("button", {
-          type: "button", class: "btn", "data-edit-field": row.field, text: t("edit_btn"),
-          onclick: () => { editorWrap.hidden = !editorWrap.hidden; },
-        })),
+        cIdx !== undefined ? el("button", { type: "button", class: "btn", text: boxes ? t("show_on_page") : t("clause_n", { n: cIdx }), onclick: () => boxes ? showPage(boxes) : jumpToClause(cIdx) }) : null,
+        el("button", { type: "button", class: "btn", "data-edit-field": field, text: t("edit_btn"), onclick: () => { editorWrap.hidden = !editorWrap.hidden; } })),
       editorWrap);
-    return det;
   }));
 }
 
@@ -822,6 +750,31 @@ function renderReceipt(r) {
     el("h4", { text: t("receipt_not_checked") }),
     el("ul", {}, ...(rc.not_checked || []).map(x => el("li", { text: x }))),
   );
+}
+
+async function openHelp() {
+  show("help");
+  const box = $("#help-body");
+  if (!box) return;
+  box.textContent = "…";
+  const d = await fetch("api/help").then(x => x.json()).catch(() => null);
+  if (!d) { box.textContent = "Could not load help contacts."; return; }
+  const out = [];
+  for (const c of d.contacts || []) {
+    out.push(el("div", { class: "block" },
+      el("h2", { text: c.name }),
+      c.tel_href ? el("p", {}, el("a", { class: "btn primary", href: c.tel_href, text: `Call ${c.phone}` })) : null,
+      c.address ? el("p", { text: c.address }) : null,
+      c.hours ? el("p", { class: "muted", text: c.hours }) : null,
+      el("p", { class: "muted" },
+        `checked on ${c.last_checked} · `,
+        el("a", { href: c.source_url, target: "_blank", rel: "noopener", text: "Official website" }))));
+  }
+  if (d.eligibility_statement) out.push(el("p", {}, d.eligibility_statement));
+  if ((d.what_to_bring || []).length) {
+    out.push(el("h2", { text: "What to bring" }), el("ul", {}, ...d.what_to_bring.map(x => el("li", { text: x }))));
+  }
+  box.replaceChildren(...out);
 }
 
 async function openEvidence() {
@@ -1064,46 +1017,38 @@ function flagBlock(c, f, j) {
     el("h4", { text: t("why") }), el("p", { text: f.explanation.why_it_matters }),
     el("h4", { text: t("ask") }), el("p", { class: "ask-q", text: f.explanation.ask }),
     el("h4", { text: t("based_on") }),
-    el("ul", { class: "cites" }, f.citations.map(ci => el("li", { lang: "en" },
-      ci.kind === "law"
-        ? el("button", { type: "button", class: "cite-btn", text: ci.title, onclick: () => openLaw(ci) })
-        : el("span", { class: "ref-note", text: t("reference_pattern") }),
-      ci.verify ? el("span", { class: "tag", text: t("verify") }) : null))),
+    citeList(f.citations),
     lVer ? el("div", { class: "lawset-foot", text: t("lawset_ver_label", { v: lVer }) }) : null,
     el("div", { class: "row-tools" },
       boxes && boxes.length ? el("button", { type: "button", class: "btn", text: t("show_on_page"), onclick: () => showPage(boxes) }) : null));
 }
 
 /* ---------- dialogs ---------- */
+const fetchJ = (u, o) => fetch(u, o).then(x => x.json()).catch(() => null);
+const citeNodes = arr => (arr || []).map(ci => ci.kind === "law"
+  ? el("button", { type: "button", class: "cite-btn", text: ci.title, onclick: () => openLaw(ci) })
+  : el("span", { class: "ref-note", text: t("reference_pattern") }));
+const citeList = arr => (arr || []).length ? el("ul", { class: "cites" }, arr.map(ci => el("li", { lang: "en" },
+  ci.kind === "law" ? el("button", { type: "button", class: "cite-btn", text: ci.title, onclick: () => openLaw(ci) }) : el("span", { class: "ref-note", text: t("reference_pattern") }),
+  ci.verify ? el("span", { class: "tag", text: t("verify") }) : null))) : null;
+
 async function openLaw(ci) {
   const d = $("#law");
-  $("#law-title").textContent = ci.title;
-  $("#law-body").textContent = "…";
+  setT("#law-title", ci.title);
+  setT("#law-body", "…");
   const src = $("#law-source");
   src.hidden = !ci.source_url;
   if (ci.source_url) src.href = ci.source_url;
   openModal(d);
-  const r = await fetch(`api/law/${encodeURIComponent(ci.id)}`).then(x => x.json()).catch(() => ({}));
+  const r = await fetchJ(`api/law/${encodeURIComponent(ci.id)}`) || {};
   const body = $("#law-body");
-  body.replaceChildren();
-  if (r.review_required) {
-    body.append(el("p", { class: "tag", text: "Needs lawyer verification" }));
-  }
-  if (r.rule) {
-    body.append(el("h4", { text: "RentRight's verified summary" }));
-    body.append(el("p", { text: r.rule }));
-  }
-  if (r.text) {
-    body.append(el("h4", { text: "Official section text" }));
-    body.append(el("pre", { class: "law-official", text: r.text }));
-  }
-  if (!r.rule && !r.text) {
-    body.append(el("p", { text: t("law_missing") }));
-  }
-  if (r.source_url) {
-    src.hidden = false;
-    src.href = r.source_url;
-  }
+  const out = [];
+  if (r.review_required) out.push(el("p", { class: "tag", text: "Needs lawyer verification" }));
+  if (r.rule) out.push(el("h4", { text: "RentRight's verified summary" }), el("p", { text: r.rule }));
+  if (r.text) out.push(el("h4", { text: "Official section text" }), el("pre", { class: "law-official", text: r.text }));
+  if (!r.rule && !r.text) out.push(el("p", { text: t("law_missing") }));
+  body.replaceChildren(...out);
+  if (r.source_url) { src.hidden = false; src.href = r.source_url; }
 }
 
 function openLegend() {
@@ -1157,10 +1102,8 @@ async function ask(ev) {
     a.false_premise ? el("p", { class: "correction", text: t("correction") }) : null,
     !a.answerable ? el("p", { class: "warn", text: t("cannot_tell") }) : null,
     el("p", { text: a.answer }),
-    (a.evidence || []).map(e => el("blockquote", { lang: "en", text: `${t("clause_n", { n: e.clause })}: “${e.text}”` })),
-    a.citations && a.citations.length ? el("ul", { class: "cites" }, a.citations.map(ci => el("li", { lang: "en" },
-      ci.kind === "law" ? el("button", { type: "button", class: "cite-btn", text: ci.title, onclick: () => openLaw(ci) })
-        : el("span", { class: "ref-note", text: t("reference_pattern") })))) : null].flat().filter(Boolean));
+    ...(a.evidence || []).map(e => el("blockquote", { lang: "en", text: `${t("clause_n", { n: e.clause })}: “${e.text}”` })),
+    citeList(a.citations)].filter(Boolean));
 }
 
 async function del() {
@@ -1206,10 +1149,7 @@ function renderMythResult(d, box) {
       el("p", { text: d.verdict_text }),
       d.verified_as_of ? el("p", { class: "muted", text: t("verified_as_of", { v: d.verified_as_of }) }) : null,
       d.caveat ? el("p", { class: "muted", text: d.caveat }) : null,
-      (d.citations || []).length ? el("ul", { class: "cites" }, d.citations.map(ci => el("li", { lang: "en" },
-        ci.kind === "law"
-          ? el("button", { type: "button", class: "cite-btn", text: ci.title, onclick: () => openLaw(ci) })
-          : el("span", { class: "ref-note", text: t("reference_pattern") })))) : null,
+      citeList(d.citations),
     ].filter(Boolean));
   } else if (d.fallback_ask) {
     box.replaceChildren(el("p", { text: d.fallback_ask.answer }));
@@ -1260,63 +1200,51 @@ async function runDemoSample() {
 
 /* ---------- wiring ---------- */
 document.addEventListener("DOMContentLoaded", async () => {
-  $("#lang-select").addEventListener("change", e => { loadLang(e.target.value); loadMythChips(); });
+  const on = (s, ev, fn) => { const n = $(s); if (n) n.addEventListener(ev, fn); };
+  on("#lang-select", "change", e => { loadLang(e.target.value); loadMythChips(); });
   $$("#input-tabs [data-tab]").forEach(b => b.addEventListener("click", () => selectTab(b.dataset.tab)));
-  $("#camera").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
-  $("#files").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+  on("#camera", "change", e => { addFiles(e.target.files); e.target.value = ""; });
+  on("#files", "change", e => { addFiles(e.target.files); e.target.value = ""; });
   const ab = $("#add-block");
   if (ab) {
     ab.addEventListener("dragover", e => { e.preventDefault(); ab.classList.add("drop-active"); });
     ab.addEventListener("dragleave", () => ab.classList.remove("drop-active"));
-    ab.addEventListener("drop", e => {
-      e.preventDefault(); ab.classList.remove("drop-active");
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
-    });
+    ab.addEventListener("drop", e => { e.preventDefault(); ab.classList.remove("drop-active"); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
   }
-  if ($("#text")) $("#text").addEventListener("input", () => { updatePasteCount(); saveSession(); });
-  if ($("#paste-btn")) {
-    $("#paste-btn").addEventListener("click", async () => {
-      try {
-        const clip = await navigator.clipboard.readText();
-        if (clip) { $("#text").value = clip; updatePasteCount(); saveSession(); }
-      } catch (e) { /* clipboard permission denied */ }
-    });
-  }
-  if ($("#demo-btn")) $("#demo-btn").addEventListener("click", runDemoSample);
-  if ($("#reviewer-toggle")) $("#reviewer-toggle").addEventListener("click", toggleReviewerView);
-  if ($("#evidence-back")) $("#evidence-back").addEventListener("click", () => { history.pushState(null, "", "./"); show("start"); });
+  on("#text", "input", () => { updatePasteCount(); saveSession(); });
+  on("#paste-btn", "click", async () => { try { const clip = await navigator.clipboard.readText(); if (clip) { $("#text").value = clip; updatePasteCount(); saveSession(); } } catch (e) {} });
+  on("#demo-btn", "click", runDemoSample);
+  on("#reviewer-toggle", "click", toggleReviewerView);
+  on("#evidence-back", "click", () => { history.pushState(null, "", "./"); show("start"); });
+  on("#help-back", "click", () => { history.pushState(null, "", "./"); show("start"); });
   $$("[data-nav=evidence]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "evidence"); openEvidence(); }));
-  if ($("#clear-device")) $("#clear-device").addEventListener("click", clearAllLocal);
-  if ($("#retry-same")) $("#retry-same").addEventListener("click", () => submitCore($("#questions")));
+  $$("[data-nav=help]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "help"); openHelp(); }));
+  on("#clear-device", "click", clearAllLocal);
+  on("#retry-same", "click", () => submitCore($("#questions")));
   $$("input[name=age]").forEach(r => r.addEventListener("change", () => {
     const ey = $("#exact-year");
-    if (ey) ey.hidden = !($("input[name=age][value=exact]") && $("input[name=age][value=exact]").checked);
+    if (ey) ey.hidden = !$("input[name=age][value=exact]")?.checked;
     saveSession();
   }));
   const rentInput = $("input[name=rent]");
   if (rentInput) {
-    rentInput.addEventListener("blur", () => {
-      const digits = rentInput.value.replace(/[^0-9]/g, "");
-      if (digits) rentInput.value = "₹" + Number(digits).toLocaleString("en-IN");
-      saveSession();
-    });
+    rentInput.addEventListener("blur", () => { const d = rentInput.value.replace(/[^0-9]/g, ""); if (d) rentInput.value = "₹" + Number(d).toLocaleString("en-IN"); saveSession(); });
     rentInput.addEventListener("focus", () => { rentInput.value = rentInput.value.replace(/[^0-9]/g, ""); });
     rentInput.addEventListener("input", saveSession);
   }
-  if ($("select[name=area]")) $("select[name=area]").addEventListener("change", () => { updateAreaHint(); saveSession(); });
+  on("select[name=area]", "change", () => { updateAreaHint(); saveSession(); });
   $$("input[name=use]").forEach(r => r.addEventListener("change", saveSession));
-  $("#questions").addEventListener("submit", submit);
+  on("#questions", "submit", submit);
   $$("[data-filter]").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.filter; renderClauses(); $("#clauses").scrollIntoView({ block: "start" }); }));
-  if ($("#mt-dismiss")) $("#mt-dismiss").addEventListener("click", () => { state.mtDismissed[state.lang] = true; $("#mt-banner").hidden = true; });
-  if ($("#clause-search")) $("#clause-search").addEventListener("input", e => { state.search = e.target.value; renderClauses(); });
-  if ($("#expand-all")) $("#expand-all").addEventListener("click", () => { renderClauses(true); $$("#clauses > li details").forEach(d => { d.open = true; }); });
-  if ($("#collapse-all")) $("#collapse-all").addEventListener("click", () => $$("#clauses > li details").forEach(d => { d.open = false; }));
-  if ($("#next-flagged")) $("#next-flagged").addEventListener("click", () => {
+  on("#mt-dismiss", "click", () => { state.mtDismissed[state.lang] = true; $("#mt-banner").hidden = true; });
+  on("#clause-search", "input", e => { state.search = e.target.value; renderClauses(); });
+  on("#expand-all", "click", () => { renderClauses(true); $$("#clauses > li details").forEach(d => { d.open = true; }); });
+  on("#collapse-all", "click", () => $$("#clauses > li details").forEach(d => { d.open = false; }));
+  on("#next-flagged", "click", () => {
     const flagged = $$("#clauses > li.has-flags");
     if (!flagged.length) return;
     state.nextFlagPtr = (state.nextFlagPtr + 1) % flagged.length;
-    const item = flagged[state.nextFlagPtr];
-    const det = item.querySelector("details");
+    const item = flagged[state.nextFlagPtr], det = item.querySelector("details");
     if (det) det.open = true;
     item.scrollIntoView({ block: "center" });
   });
@@ -1324,16 +1252,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const setBtnCopy = (btn, key, fn) => btn && btn.addEventListener("click", async () => { await copy(fn()); btn.textContent = t("copied"); setTimeout(() => { btn.textContent = t(key); }, 1500); });
   setBtnCopy($("#copy"), "copy_questions", () => state.shareText || "");
   setBtnCopy($("#copy-priorities"), "copy_priorities", () => state.priorityText || state.shareText || "");
-  $("#ask").addEventListener("submit", ask);
-  if ($("#myth-form")) $("#myth-form").addEventListener("submit", checkMyth);
-  if ($("#cancel-job")) $("#cancel-job").addEventListener("click", cancelJob);
-  $("#delete").addEventListener("click", del);
-  window.addEventListener("beforeunload", e => {
-    if (state.screen === "progress" && !navigator.webdriver) {
-      e.preventDefault();
-      e.returnValue = "";
-    }
-  });
+  on("#ask", "submit", ask);
+  on("#myth-form", "submit", checkMyth);
+  on("#cancel-job", "click", cancelJob);
+  on("#delete", "click", del);
+  window.addEventListener("beforeunload", e => { if (state.screen === "progress" && !navigator.webdriver) { e.preventDefault(); e.returnValue = ""; } });
 
   const browser = (navigator.language || "en").slice(0, 2);
   await loadLang(store("rr-lang") || (LANGS[browser] ? browser : "en"));
@@ -1379,6 +1302,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   state.healthTimer = setInterval(checkHealth, 15000);
   if (window.location.pathname.endsWith("/evidence")) {
     await openEvidence();
+  } else if (window.location.pathname.endsWith("/help")) {
+    await openHelp();
   } else if (new URLSearchParams(window.location.search).get("demo") === "1") {
     await runDemoSample();
   }

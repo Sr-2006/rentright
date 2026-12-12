@@ -213,5 +213,7 @@
   "email_myself": "నాకు ఇమెయిల్ చేయండి",
   "copy_priorities": "ప్రాధాన్యత జాబితాను కాపీ చేయండి",
   "skip_to_main": "ప్రధాన విషయానికి వెళ్ళండి",
-  "offline_shell_msg": "RentRight మీ ల్యాప్‌టాప్‌లో నడవడం లేదు. run.ps1 (Windows) లేదా ./run.sh (macOS/Linux) తో ప్రారంభించండి."
+  "offline_shell_msg": "RentRight మీ ల్యాప్‌టాప్‌లో నడవడం లేదు. run.ps1 (Windows) లేదా ./run.sh (macOS/Linux) తో ప్రారంభించండి.",
+  "help_link": "ఉచిత న్యాయ సహాయం",
+  "help_title": "ఉచిత న్యాయ సహాయం ఎక్కడ పొందాలి"
 }

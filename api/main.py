@@ -1061,6 +1061,12 @@ def create_app(llm=None, translator=None) -> Starlette:
         data = json.loads(ev.body.decode("utf-8"))
         return JSONResponse({"entries": data.get("baseline", [])})
 
+    async def help_route(request: Request):
+        hp = ROOT / "data" / "help_contacts.json"
+        if not hp.exists():
+            return err(404, "Help contacts not configured.", code="not_found")
+        return JSONResponse(json.loads(hp.read_text(encoding="utf-8")))
+
     async def spa_index(request: Request):
         idx = WEB / "index.html"
         if idx.exists():
@@ -1094,8 +1100,10 @@ def create_app(llm=None, translator=None) -> Starlette:
         Route("/api/demo", demo_sample),
         Route("/api/evidence", evidence_route),
         Route("/api/baseline", baseline_route),
+        Route("/api/help", help_route),
         Route("/api/health", health),
         Route("/evidence", spa_index),
+        Route("/help", spa_index),
     ]
     if WEB.exists():
         routes.append(Mount("/", StaticFiles(directory=WEB, html=True), name="web"))

@@ -1,0 +1,37 @@
+{
+  "_meta": {
+    "purpose": "Free legal aid contacts for tenants in Karnataka (WP-19).",
+    "review_required": true
+  },
+  "eligibility_statement": "Free legal aid is available to those who qualify under the Legal Services Authorities Act.",
+  "what_to_bring": [
+    "The printed report",
+    "The rental agreement",
+    "The clause numbers flagged",
+    "The questions list"
+  ],
+  "contacts": [
+    {
+      "id": "NALSA-HELPLINE",
+      "name": "National Legal Services Authority (NALSA) Free Legal Aid Helpline",
+      "phone": "15100",
+      "tel_href": "tel:15100",
+      "hours": "Toll-free national legal aid helpline",
+      "address": null,
+      "source_url": "https://nalsa.gov.in/",
+      "last_checked": "2026-10-17",
+      "review_required": true
+    },
+    {
+      "id": "KSLSA-BENGALURU",
+      "name": "Karnataka State Legal Services Authority (KSLSA)",
+      "phone": null,
+      "tel_href": null,
+      "hours": "Monday to Saturday, 10:00 to 17:30",
+      "address": "Nyaya Degula, H. Siddaiah Road, Bengaluru 560027",
+      "source_url": "https://kslsa.kar.nic.in/",
+      "last_checked": "2026-10-17",
+      "review_required": true
+    }
+  ]
+}

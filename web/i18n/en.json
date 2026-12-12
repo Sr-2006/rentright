@@ -212,5 +212,7 @@
   "email_myself": "Email to myself",
   "copy_priorities": "Copy priority list",
   "skip_to_main": "Skip to main content",
-  "offline_shell_msg": "RentRight is not running on your laptop. Start it with run.ps1 (Windows) or ./run.sh (macOS/Linux)."
+  "offline_shell_msg": "RentRight is not running on your laptop. Start it with run.ps1 (Windows) or ./run.sh (macOS/Linux).",
+  "help_link": "Free legal help",
+  "help_title": "Where to get free legal help"
 }

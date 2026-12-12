@@ -213,5 +213,7 @@
   "email_myself": "ನನಗೆ ಇಮೇಲ್ ಮಾಡಿ",
   "copy_priorities": "ಆದ್ಯತಾ ಪಟ್ಟಿ ನಕಲಿಸಿ",
   "skip_to_main": "ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ತೆರಳಿ",
-  "offline_shell_msg": "RentRight ನಿಮ್ಮ ಲ್ಯಾಪ್‌ಟಾಪ್‌ನಲ್ಲಿ ಚಾಲನೆಯಲ್ಲಿಲ್ಲ. run.ps1 (Windows) ಅಥವಾ ./run.sh (macOS/Linux) ಮೂಲಕ ಪ್ರಾರಂಭಿಸಿ."
+  "offline_shell_msg": "RentRight ನಿಮ್ಮ ಲ್ಯಾಪ್‌ಟಾಪ್‌ನಲ್ಲಿ ಚಾಲನೆಯಲ್ಲಿಲ್ಲ. run.ps1 (Windows) ಅಥವಾ ./run.sh (macOS/Linux) ಮೂಲಕ ಪ್ರಾರಂಭಿಸಿ.",
+  "help_link": "ಉಚಿತ ಕಾನೂನು ನೆರವು",
+  "help_title": "ಉಚಿತ ಕಾನೂನು ಸಹಾಯ ಎಲ್ಲಿ ಪಡೆಯಬೇಕು"
 }

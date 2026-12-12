@@ -291,9 +291,17 @@
     </div>
 
     <div class="block end">
+      <a class="btn" href="help" data-nav="help" data-t="help_link"></a>
       <button type="button" class="btn" data-action="restart" data-t="new_check"></button>
       <button type="button" class="btn danger" id="delete" data-t="delete"></button>
     </div>
+  </section>
+
+  <!-- Help -->
+  <section id="help" class="screen" hidden>
+    <h1 id="help-heading" class="screen-heading" tabindex="-1" data-t="help_title"></h1>
+    <div id="help-body" class="block"></div>
+    <button type="button" id="help-back" class="btn" data-t="back_home"></button>
   </section>
 
   <!-- Evidence -->
@@ -340,6 +348,7 @@
 <footer class="foot">
   <nav aria-label="Footer">
     <span data-t="footer"></span>
+    · <a id="open-help" href="help" data-nav="help" data-t="help_link"></a>
     · <a id="open-evidence" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
   </nav>
 </footer>
