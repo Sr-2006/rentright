@@ -97,7 +97,7 @@ async function submit(ev) {
     res = await fetch("api/analyze", { method: "POST", body });
   } catch (e) { return fail(e.message); }
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) { err.textContent = j.error || `Error ${res.status}`; err.hidden = false; return; }
+  if (!res.ok) { err.textContent = (j.error && j.error.message) || j.error_message || j.error || `Error ${res.status}`; err.hidden = false; return; }
   state.job = j.job_id;
   show("progress");
   poll();
@@ -122,7 +122,10 @@ function fail(msg) { $("#fail-msg").textContent = msg; show("failed"); }
 
 async function fetchReport() {
   const res = await fetch(`api/reports/${state.job}?lang=${state.lang}`);
-  if (!res.ok) return fail((await res.json().catch(() => ({}))).error || "Report not found");
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({}));
+    return fail((j.error && j.error.message) || j.error_message || j.error || "Report not found");
+  }
   state.data = await res.json();
   renderReport();
 }

@@ -142,7 +142,7 @@ class TestAPI(unittest.TestCase):
 
     def test_rejects_bad_requests(self):
         self.assertEqual(self.submit({"area": "bengaluru"})[0], 400)
-        self.assertEqual(self.submit({"text": TEXT, "area": "mars"})[0], 400)
+        self.assertEqual(self.submit({"text": TEXT, "area": "mars"})[0], 422)
         self.assertEqual(self.submit({"area": "bengaluru"}, [("a.exe", b"MZ")])[0], 400)
         self.assertEqual(self.submit({"area": "bengaluru"}, [(f"{i}.png", b"x") for i in range(16)])[0], 400)
         self.assertEqual(self.uploads_left(), [])

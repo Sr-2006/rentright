@@ -2,14 +2,23 @@
 
 Run:  python -m api.main            (serves on 0.0.0.0:8000; phones on the same Wi-Fi can open it)
 """
+import json
 import logging
+import math
 import os
+import re
+import threading
 import time
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 
+from pydantic import BaseModel, ValidationError, field_validator
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
@@ -61,9 +70,106 @@ log = logging.getLogger("rentright.api")
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 MAX_FILES, MAX_BYTES = 15, 20 * 1024 * 1024
+MAX_RATE_TABLE = 10_000
+MAX_ASK_PER_JOB = 20
 ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 AREAS = {"bengaluru", "other_corporation", "city_municipal_council", "other"}
 USES = {"residential", "commercial", "other_non_residential"}
+_JOB_ID_RX = re.compile(r"^[0-9a-f]{32}$")
+_RENT_STRIP_RX = re.compile(r"(?:rs\.?|inr|₹|/-|,|\s)", re.IGNORECASE)
+
+
+class AnalyzeRequest(BaseModel):
+    area: str = "bengaluru"
+    use: str = "residential"
+    language: str = "en"
+    rent: float | None = None
+    year: int | None = None
+
+    @field_validator("area")
+    @classmethod
+    def _check_area(cls, v: str) -> str:
+        if v not in AREAS:
+            raise ValueError(f"Area must be one of: {', '.join(sorted(AREAS))}.")
+        return v
+
+    @field_validator("use")
+    @classmethod
+    def _check_use(cls, v: str) -> str:
+        if v not in USES:
+            raise ValueError(f"Use must be one of: {', '.join(sorted(USES))}.")
+        return v
+
+    @field_validator("language")
+    @classmethod
+    def _check_lang(cls, v: str) -> str:
+        if v not in LANG_CODES:
+            raise ValueError(f"Language must be one of: {', '.join(LANG_CODES)}.")
+        return v
+
+    @field_validator("rent", mode="before")
+    @classmethod
+    def _check_rent(cls, v):
+        if v is None:
+            return None
+        s = _RENT_STRIP_RX.sub("", str(v).strip())
+        if not s:
+            return None
+        try:
+            num = float(s)
+        except ValueError as e:
+            raise ValueError("Monthly rent must be a number between 500 and 500,000.") from e
+        if math.isnan(num) or math.isinf(num) or num < 500 or num > 500_000:
+            raise ValueError("Monthly rent must be between 500 and 500,000.")
+        return num
+
+    @field_validator("year", mode="before")
+    @classmethod
+    def _check_year(cls, v):
+        if v is None:
+            return None
+        s = str(v).strip()
+        if not s:
+            return None
+        try:
+            num = int(s)
+        except ValueError as e:
+            raise ValueError("Completion year must be a valid 4-digit year.") from e
+        max_year = datetime.now().year + 1
+        if num < 1900 or num > max_year:
+            raise ValueError(f"Completion year must be between 1900 and {max_year}.")
+        return num
+
+
+class AskRequest(BaseModel):
+    job_id: str
+    question: str
+    lang: str = "en"
+
+    @field_validator("job_id")
+    @classmethod
+    def _check_job_id(cls, v: str) -> str:
+        val = str(v).strip()
+        if not _JOB_ID_RX.match(val):
+            raise ValueError("Invalid job identifier.")
+        return val
+
+    @field_validator("question")
+    @classmethod
+    def _check_question(cls, v: str) -> str:
+        val = str(v).strip()
+        if not val:
+            raise ValueError("Type a question.")
+        if len(val) > 500:
+            raise ValueError("Question must be 500 characters or fewer.")
+        return val
+
+    @field_validator("lang")
+    @classmethod
+    def _check_lang(cls, v: str) -> str:
+        if v not in LANG_CODES:
+            raise ValueError(f"Language must be one of: {', '.join(LANG_CODES)}.")
+        return v
 
 
 class State:
@@ -73,7 +179,10 @@ class State:
         self._translator = translator
         self.translator_error: str | None = None
         self.hits: dict[str, deque] = defaultdict(deque)
-        self.rate = int(os.getenv("RATE_LIMIT_PER_HOUR", "10"))
+        self.ask_hits: dict[str, deque] = defaultdict(deque)
+        self._rate_lock = threading.Lock()
+        self.rate = int(os.getenv("RATE_LIMIT_PER_HOUR", "30"))
+        self.model_pool = ThreadPoolExecutor(max_workers=2)
 
     @property
     def llm(self):
@@ -87,34 +196,67 @@ class State:
             try:
                 from i18n.translate import get_translator
                 self._translator = get_translator()
-            except Exception as e:
+            except (ImportError, RuntimeError, ValueError, OSError) as e:
                 self.translator_error = str(e)
                 log.warning("translator unavailable: %s", e)
         return self._translator
 
+    def _purge_table(self, table: dict[str, deque], cutoff: float) -> None:
+        empty_keys = []
+        for k, dq in list(table.items()):
+            while dq and dq[0] < cutoff:
+                dq.popleft()
+            if not dq:
+                empty_keys.append(k)
+        for k in empty_keys:
+            table.pop(k, None)
+        while len(table) >= MAX_RATE_TABLE:
+            oldest = next(iter(table))
+            table.pop(oldest, None)
+
+    def allow_with_retry(self, ip: str, bucket: str = "analyze") -> tuple[bool, int]:
+        if self.rate <= 0:
+            return True, 0
+        now = time.time()
+        cutoff = now - 3600
+        table = self.hits if bucket == "analyze" else self.ask_hits
+        with self._rate_lock:
+            self._purge_table(table, cutoff)
+            q = table[ip]
+            while q and q[0] < cutoff:
+                q.popleft()
+            if len(q) >= self.rate:
+                retry_after = max(1, math.ceil(q[0] + 3600 - now))
+                return False, retry_after
+            q.append(now)
+            return True, 0
+
     def allow(self, ip: str) -> bool:
-        now, q = time.time(), self.hits[ip]
-        while q and q[0] < now - 3600:
-            q.popleft()
-        if len(q) >= self.rate:
-            return False
-        q.append(now)
-        return True
+        ok, _ = self.allow_with_retry(ip, "analyze")
+        return ok
 
 
-def err(status: int, message: str) -> JSONResponse:
-    return JSONResponse({"error": message}, status_code=status)
+def err(
+    status: int,
+    message: str,
+    *,
+    code: str = "bad_request",
+    field: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
+    error_obj: dict[str, str] = {"code": code, "message": message}
+    if field:
+        error_obj["field"] = field
+    return JSONResponse({"error": error_obj, "error_message": message}, status_code=status, headers=headers)
 
 
-def _answers(form) -> Answers:
-    def num(name, cast):
-        v = (form.get(name) or "").strip().replace(",", "")
-        return cast(v) if v else None
-    area = form.get("area") or "bengaluru"
-    use = form.get("use") or "residential"
-    if area not in AREAS or use not in USES:
-        raise ValueError("Unknown area or use.")
-    return Answers(area=area, use=use, monthly_rent=num("rent", float), completion_year=num("year", int))
+def _validation_err(exc: ValidationError, status: int = 422) -> JSONResponse:
+    first = exc.errors()[0] if exc.errors() else {}
+    loc = first.get("loc") or ()
+    field = str(loc[0]) if loc else None
+    msg = str(first.get("msg") or "Invalid input.")
+    msg = msg.removeprefix("Value error, ")
+    return err(status, msg, code="validation_error", field=field)
 
 
 def process(state: State, job: Job, paths: list[Path], text: str | None, answers: Answers, updir: Path | None):
@@ -162,16 +304,30 @@ def process(state: State, job: Job, paths: list[Path], text: str | None, answers
 def create_app(llm=None, translator=None) -> Starlette:
     state = State(llm, translator)
 
+    async def _run_model(fn, *args):
+        return await run_in_threadpool(lambda: state.model_pool.submit(fn, *args).result())
+
     async def analyze(request: Request):
         ip = request.client.host if request.client else "?"
-        if int(request.headers.get("content-length") or 0) > MAX_BYTES:
-            return err(413, "Files are too large (20 MB maximum).")
-        if not state.allow(ip):
-            return err(429, "Too many checks from this device in the last hour. Please try again later.")
+        content_len = request.headers.get("content-length")
+        if content_len:
+            try:
+                if int(content_len) > MAX_BYTES:
+                    return err(413, "Files are too large (20 MB maximum).", code="payload_too_large")
+            except ValueError:
+                return err(400, "Invalid Content-Length header.", code="invalid_header")
+        allowed, retry_after = state.allow_with_retry(ip, "analyze")
+        if not allowed:
+            return err(
+                429,
+                f"Too many checks from this device in the last hour. Try again in {retry_after} seconds.",
+                code="rate_limited",
+                headers={"Retry-After": str(retry_after)},
+            )
         try:
             form = await request.form(max_files=MAX_FILES + 1, max_fields=20, max_part_size=MAX_BYTES)
-        except Exception:
-            return err(400, f"Could not read the upload (at most {MAX_FILES} files, 20 MB).")
+        except (ValueError, RuntimeError):
+            return err(400, f"Could not read the upload (at most {MAX_FILES} files, 20 MB).", code="invalid_upload")
         try:
             return await _accept(form)
         finally:
@@ -179,47 +335,77 @@ def create_app(llm=None, translator=None) -> Starlette:
 
     async def _accept(form):
         files = [f for f in form.getlist("files") if getattr(f, "filename", None)]
-        text = (form.get("text") or "").strip() or None
-        language = form.get("language") or "en"
-        if language not in LANG_CODES:
-            return err(400, f"Language must be one of: {', '.join(LANG_CODES)}.")
+        raw_text = form.get("text")
+        text = raw_text.strip() if isinstance(raw_text, str) else ""
+        text = text or None
         if len(files) > MAX_FILES:
-            return err(400, f"At most {MAX_FILES} pages.")
+            return err(400, f"At most {MAX_FILES} pages.", code="too_many_files", field="files")
         if not files and not text:
-            return err(400, "Add photos, a PDF, or paste the agreement text.")
+            return err(400, "Add photos, a PDF, or paste the agreement text.", code="missing_input")
         try:
-            answers = _answers(form)
-        except ValueError as e:
-            return err(400, str(e))
+            req_data = AnalyzeRequest(
+                area=str(form.get("area") or "bengaluru"),
+                use=str(form.get("use") or "residential"),
+                language=str(form.get("language") or "en"),
+                rent=form.get("rent"),
+                year=form.get("year"),
+            )
+        except ValidationError as exc:
+            return _validation_err(exc, status=422)
+        answers = Answers(
+            area=req_data.area,
+            use=req_data.use,
+            monthly_rent=req_data.rent,
+            completion_year=req_data.year,
+        )
         updir, paths = None, []
         if files:
             updir = new_upload_dir()
             total = 0
             for i, f in enumerate(files):
-                ext = Path(f.filename).suffix.lower()
+                name = str(f.filename or "")
+                if "/" in name or "\\" in name or any(ord(ch) < 32 for ch in name):
+                    remove_upload_dir(updir)
+                    return err(400, "Invalid filename.", code="invalid_filename", field="files")
+                ext = Path(name).suffix.lower()
                 if ext not in ALLOWED_EXT:
                     remove_upload_dir(updir)
-                    return err(400, f"Unsupported file: {f.filename}. Use photos (JPG, PNG, HEIC) or PDF.")
-                data = await f.read()
-                total += len(data)
-                if total > MAX_BYTES:
-                    remove_upload_dir(updir)
-                    return err(413, "Files are too large (20 MB maximum).")
+                    return err(
+                        400,
+                        "Unsupported file type. Use photos (JPG, PNG, HEIC, WEBP) or PDF.",
+                        code="unsupported_file",
+                        field="files",
+                    )
                 p = updir / f"{i:02d}{ext}"
-                p.write_bytes(data)
+                file_bytes = 0
+                chunks: list[bytes] = []
+                while True:
+                    chunk = await f.read(65536)
+                    if not chunk:
+                        break
+                    file_bytes += len(chunk)
+                    total += len(chunk)
+                    if total > MAX_BYTES:
+                        remove_upload_dir(updir)
+                        return err(413, "Files are too large (20 MB maximum).", code="payload_too_large")
+                    chunks.append(chunk)
+                if file_bytes == 0:
+                    remove_upload_dir(updir)
+                    return err(400, "Uploaded file is empty.", code="empty_file", field="files")
+                await run_in_threadpool(p.write_bytes, b"".join(chunks))
                 paths.append(p)
-        job = state.store.new(language)
+        job = state.store.new(req_data.language)
         state.store.submit(process, state, job, paths, text, answers, updir)
         return JSONResponse({"job_id": job.id}, status_code=202)
 
     async def job_status(request: Request):
         job = state.store.get(request.path_params["job_id"])
         if not job:
-            return err(404, "This check has expired or does not exist.")
+            return err(404, "This check has expired or does not exist.", code="job_not_found")
         return JSONResponse({"status": job.status, "stage": job.stage, "error": job.error,
                              "warnings": job.warnings})
 
-    def _report(job: Job, lang: str):
+    def _report_sync(job: Job, lang: str):
         if lang == "en" or lang not in LANG_CODES:
             return job.report
         if lang not in job.translated and state.translator:
@@ -229,15 +415,15 @@ def create_app(llm=None, translator=None) -> Starlette:
     def _done(request) -> Job | JSONResponse:
         job = state.store.get(request.path_params["job_id"])
         if not job:
-            return err(404, "This report has expired or was deleted.")
+            return err(404, "This report has expired or was deleted.", code="report_not_found")
         if job.status != "done":
-            return err(409, "The report is not ready yet.")
+            return err(409, "The report is not ready yet.", code="report_not_ready")
         return job
 
     def _validated_lang(raw_lang: str | None, default: str) -> str | JSONResponse:
         lang = default if raw_lang is None else raw_lang
         if lang not in LANG_CODES:
-            return err(400, f"Language must be one of: {', '.join(LANG_CODES)}.")
+            return err(400, f"Language must be one of: {', '.join(LANG_CODES)}.", code="invalid_language", field="lang")
         return lang
 
     async def report(request: Request):
@@ -249,7 +435,7 @@ def create_app(llm=None, translator=None) -> Starlette:
             return job
         if request.query_params.get("lang") is None:
             lang = job.language if job.language in LANG_CODES else "en"
-        rep = _report(job, lang)
+        rep = await _run_model(_report_sync, job, lang)
         return JSONResponse({"report": rep.model_dump(mode="json"), "pages": job.pages, "boxes": job.boxes,
                              "translation_available": state.translator is not None,
                              "languages": {c: lg.native_name for c, lg in LANGUAGES.items()},
@@ -268,7 +454,7 @@ def create_app(llm=None, translator=None) -> Starlette:
             return job
         if request.query_params.get("lang") is None:
             lang = job.language if job.language in LANG_CODES else "en"
-        other = _report(job, lang) if lang != "en" and state.translator else None
+        other = await _run_model(_report_sync, job, lang) if lang != "en" and state.translator else None
         return HTMLResponse(share_sheet(job.report, other, lang))
 
     async def share_text(request: Request):
@@ -278,41 +464,61 @@ def create_app(llm=None, translator=None) -> Starlette:
         job = _done(request)
         if isinstance(job, JSONResponse):
             return job
-        return PlainTextResponse(share_message(_report(job, lang), lang))
+        rep = await _run_model(_report_sync, job, lang)
+        return PlainTextResponse(share_message(rep, lang))
 
     async def law(request: Request):
         entry_id = request.path_params["entry_id"]
         try:
             c = citation(entry_id)
-        except Exception:
-            return err(404, "Unknown provision.")
+        except (KeyError, TypeError, ValueError):
+            return err(404, "Unknown provision.", code="unknown_provision")
         path = LAW_TEXT_DIR / f"{entry_id}.md"
         text = path.read_text(encoding="utf-8") if entry_id.replace("-", "").isalnum() and path.exists() else None
         return JSONResponse({"citation": c.model_dump(), "text": text})
 
     async def ask_route(request: Request):
         from pipeline.ask import ask
-        body = await request.json()
-        job = state.store.get(body.get("job_id", ""))
-        if not job or job.status != "done":
-            return err(404, "Report not found.")
-        q = (body.get("question") or "").strip()
-        if not q:
-            return err(400, "Type a question.")
-        lang = body.get("lang", "en")
-        if lang != "en" and state.translator and detect_language(q):
-            q = state.translator.to_english(q)
+        ip = request.client.host if request.client else "?"
+        allowed, retry_after = state.allow_with_retry(ip, "ask")
+        if not allowed:
+            return err(
+                429,
+                f"Too many questions from this device. Try again in {retry_after} seconds.",
+                code="rate_limited",
+                headers={"Retry-After": str(retry_after)},
+            )
         try:
-            ans = ask(job.report, q, state.llm)
+            body = await request.json()
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
+            return err(400, "Invalid JSON request body.", code="invalid_json")
+        if not isinstance(body, dict):
+            return err(400, "Request body must be a JSON object.", code="invalid_json")
+        try:
+            req_data = AskRequest.model_validate(body)
+        except ValidationError as exc:
+            return _validation_err(exc, status=400)
+        job = state.store.get(req_data.job_id)
+        if not job or job.status != "done":
+            return err(404, "Report not found.", code="report_not_found")
+        if job.ask_count >= MAX_ASK_PER_JOB:
+            return err(429, f"Maximum of {MAX_ASK_PER_JOB} questions per report reached.", code="question_limit_reached")
+        job.ask_count += 1
+        q = req_data.question
+        lang = req_data.lang
+        if lang != "en" and state.translator and detect_language(q):
+            q = await _run_model(state.translator.to_english, q)
+        try:
+            ans = await _run_model(ask, job.report, q, state.llm)
         except LLMUnavailable as e:
-            return err(503, f"The local model is not available: {e}")
+            return err(503, f"The local model is not available: {e}", code="llm_unavailable")
         if lang != "en" and state.translator:
-            ans.answer = state.translator.translate(ans.answer, lang)
+            ans.answer = await _run_model(state.translator.translate, ans.answer, lang)
             if ans.false_premise:
-                ans.false_premise = state.translator.translate(ans.false_premise, lang)
+                ans.false_premise = await _run_model(state.translator.translate, ans.false_premise, lang)
         return JSONResponse(ans.model_dump(mode="json"))
 
-    async def health(request: Request):
+    def _health_sync() -> dict:
         out = {"llm": {}, "translator": {}, "ocr": {}}
         try:
             c = state.llm
@@ -326,8 +532,19 @@ def create_app(llm=None, translator=None) -> Starlette:
         t = state.translator
         out["translator"] = {"ok": t is not None, "name": getattr(t, "name", None), "message": state.translator_error}
         from ingest.document import ocr_languages, tesseract_available
-        out["ocr"] = {"ok": tesseract_available(), "languages": ocr_languages() if tesseract_available() else None}
-        return JSONResponse(out)
+        avail = tesseract_available()
+        out["ocr"] = {"ok": avail, "languages": ocr_languages() if avail else None}
+        return out
+
+    async def health(request: Request):
+        return JSONResponse(await run_in_threadpool(_health_sync))
+
+    async def _http_exception_handler(request: Request, exc: StarletteHTTPException):
+        return err(exc.status_code, str(exc.detail or "Request error."), code="http_error")
+
+    async def _unhandled_exception_handler(request: Request, exc: Exception):
+        log.exception("Unhandled error on %s", request.url.path)
+        return err(500, "Something went wrong on the server.", code="internal_error")
 
     routes = [
         Route("/api/analyze", analyze, methods=["POST"]),
@@ -342,7 +559,10 @@ def create_app(llm=None, translator=None) -> Starlette:
     ]
     if WEB.exists():
         routes.append(Mount("/", StaticFiles(directory=WEB, html=True), name="web"))
-    app = Starlette(routes=routes)
+    app = Starlette(
+        routes=routes,
+        exception_handlers={StarletteHTTPException: _http_exception_handler, Exception: _unhandled_exception_handler},
+    )
     app.add_middleware(SecurityHeadersMiddleware)
     app.state.rr = state
     return app

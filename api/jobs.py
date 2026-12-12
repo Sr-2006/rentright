@@ -28,6 +28,7 @@ class Job:
     translated: dict = field(default_factory=dict)  # lang -> Report
     pages: list[dict] = field(default_factory=list)  # {index, image (b64 jpeg), ok, problem}
     boxes: dict = field(default_factory=dict)        # "clause:<index>" or "flag:<i>:<j>" -> boxes
+    ask_count: int = 0
 
 
 class JobStore:
