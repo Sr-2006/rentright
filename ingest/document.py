@@ -1,8 +1,12 @@
-"""Read PDFs and images into one text with word boxes, plus a per-page quality check."""
+"""Read PDFs, Word docs, text files and images into one text with word boxes and safety checks."""
 import base64
+import concurrent.futures
 import io
 import logging
+import os
 import shutil
+import warnings
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,8 +18,20 @@ from . import preprocess as pp
 
 log = logging.getLogger("rentright.ingest")
 MAX_PAGES = 15
+MAX_LONG_EDGE = 4000
+MAX_TXT_BYTES = 20 * 1024 * 1024
+MAX_DOCX_CHARS = 500_000
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".tif", ".tiff", ".bmp"}
 MIN_CONF, MIN_BLUR = 55.0, 60.0
+
+Image.MAX_IMAGE_PIXELS = 60_000_000
+
+try:
+    import pillow_heif  # type: ignore
+    pillow_heif.register_heif_opener()
+    HEIF_AVAILABLE = True
+except (ImportError, OSError):
+    HEIF_AVAILABLE = False
 
 
 @dataclass
@@ -68,12 +84,40 @@ class Document:
         return out
 
 
+def sniff_magic(ext: str, head: bytes) -> bool:
+    """Verify file magic bytes match the claimed extension."""
+    ext = ext.lower()
+    if ext == ".pdf":
+        return head.startswith(b"%PDF")
+    if ext in (".jpg", ".jpeg"):
+        return head.startswith(b"\xff\xd8\xff")
+    if ext == ".png":
+        return head.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext == ".webp":
+        return len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    if ext in (".tif", ".tiff"):
+        return head[:4] in (b"II*\x00", b"MM\x00*")
+    if ext == ".bmp":
+        return head.startswith(b"BM")
+    if ext in (".heic", ".heif"):
+        return len(head) >= 12 and head[4:8] == b"ftyp"
+    if ext == ".docx":
+        return head.startswith((b"PK\x03\x04", b"PK\x05\x06"))
+    if ext == ".txt":
+        if not head:
+            return False
+        if head.startswith((b"%PDF", b"\x89PNG", b"\xff\xd8\xff", b"PK\x03\x04", b"MZ", b"\x7fELF")):
+            return False
+        return not (b"\x00" in head and not head.startswith((b"\xff\xfe", b"\xfe\xff")))
+    return False
+
+
 def ocr_languages() -> str:
     """The Tesseract language string, with whichever Indian packs are installed."""
     try:
         import pytesseract
         langs = set(pytesseract.get_languages(config=""))
-    except Exception:
+    except (ImportError, OSError, RuntimeError):
         return "eng"
     return "+".join(["eng"] + [p for p in OCR_PACKS if p in langs])
 
@@ -97,14 +141,111 @@ def _preview(img: Image.Image) -> bytes:
 
 
 def _open_image(path: Path) -> Image.Image:
-    if path.suffix.lower() in (".heic", ".heif"):
+    ext = path.suffix.lower()
+    with open(path, "rb") as f:
+        head = f.read(32)
+    if not sniff_magic(ext, head):
+        raise ValueError(f"File content does not match its {ext} extension.")
+    if ext in (".heic", ".heif") and not HEIF_AVAILABLE:
+        raise ValueError("HEIC photos cannot be opened here. Please share the photo as JPEG.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            img = Image.open(path)
+            if getattr(img, "is_animated", False) or getattr(img, "n_frames", 1) > 1:
+                raise ValueError("Animated images are not supported.")
+            w, h = img.size
+            if w * h > Image.MAX_IMAGE_PIXELS:
+                raise ValueError("This photo is too large.")
+            img = ImageOps.exif_transpose(img)
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as e:
+        raise ValueError("This photo is too large.") from e
+    except ValueError:
+        raise
+    except OSError as e:
+        raise ValueError("This image file could not be opened. Try saving it as JPEG or PNG.") from e
+    if max(img.size) > MAX_LONG_EDGE:
+        img.thumbnail((MAX_LONG_EDGE, MAX_LONG_EDGE), Image.Resampling.LANCZOS)
+    return img
+
+
+def _read_txt(path: Path) -> str:
+    raw = path.read_bytes()
+    if len(raw) > MAX_TXT_BYTES:
+        raise ValueError("Text file is too large (20 MB maximum).")
+    if not raw:
+        raise ValueError("Text file is empty.")
+    if not sniff_magic(".txt", raw[:64]):
+        raise ValueError("File content does not look like plain text.")
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in raw[:256]:
+        encodings: tuple[str, ...] = ("utf-16", "utf-8", "cp1252")
+    else:
+        encodings = ("utf-8", "cp1252")
+    text = None
+    for enc in encodings:
         try:
-            import pillow_heif  # type: ignore
-            pillow_heif.register_heif_opener()
-        except ImportError as e:
-            raise ValueError("HEIC photos need: pip install pillow-heif") from e
-    img = Image.open(path)
-    return ImageOps.exif_transpose(img)
+            text = raw.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    if text is None:
+        raise ValueError("Text file encoding could not be read.")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _read_docx(path: Path) -> str:
+    if path.stat().st_size > MAX_TXT_BYTES:
+        raise ValueError("Word file is too large (20 MB maximum).")
+    with open(path, "rb") as f:
+        head = f.read(16)
+    if not sniff_magic(".docx", head):
+        raise ValueError("File content does not match .docx format.")
+    try:
+        with zipfile.ZipFile(path, "r") as zf:
+            names = set(zf.namelist())
+    except zipfile.BadZipFile as e:
+        raise ValueError("This Word file is corrupted.") from e
+    if any(n.lower().endswith("vbaproject.bin") for n in names):
+        raise ValueError("Word documents with macros are not supported.")
+    if "word/document.xml" not in names:
+        raise ValueError("File content does not match .docx format.")
+
+    import docx
+    from docx.oxml.ns import qn
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    doc = docx.Document(str(path))
+    parts: list[str] = []
+    list_counter = 0
+    for child in doc.element.body.iterchildren():
+        if child.tag.endswith("}p"):
+            para = Paragraph(child, doc)
+            txt = para.text.strip()
+            if not txt:
+                continue
+            ppr = child.find(qn("w:pPr"))
+            has_num = ppr is not None and ppr.find(qn("w:numPr")) is not None
+            if has_num and not txt[0].isdigit():
+                list_counter += 1
+                txt = f"{list_counter}. {txt}"
+            elif not has_num:
+                list_counter = 0
+            parts.append(txt)
+        elif child.tag.endswith("}tbl"):
+            list_counter = 0
+            tbl = Table(child, doc)
+            row_lines = []
+            for row in tbl.rows:
+                cells = [" ".join(c.text.split()) for c in row.cells]
+                if any(cells):
+                    row_lines.append(" | ".join(cells))
+            if row_lines:
+                parts.append("\n".join(row_lines))
+    joined = "\n\n".join(parts)
+    if len(joined) > MAX_DOCX_CHARS:
+        raise ValueError("This Word document is too long (more than 200 pages).")
+    return joined
 
 
 class _Builder:
@@ -172,6 +313,66 @@ def _pdf_text_page(pl_page, page_no: int, b: _Builder) -> bool:
     return True
 
 
+def _read_pdf_file(path: Path, start_page_no: int, b: _Builder, langs: str, doc: Document) -> tuple[int, bool]:
+    import pdfplumber
+    import pypdfium2 as pdfium
+    from pdfminer.pdfdocument import PDFPasswordIncorrect
+
+    with open(path, "rb") as f:
+        head = f.read(16)
+    if not sniff_magic(".pdf", head):
+        raise ValueError("File content does not match .pdf format.")
+
+    pdf_doc = None
+    try:
+        pdf_doc = pdfium.PdfDocument(str(path))
+    except pdfium.PdfiumError as e:
+        msg = str(e).lower()
+        if "password" in msg:
+            raise ValueError("This PDF is password protected.") from e
+        raise ValueError("This PDF is corrupted or could not be read.") from e
+
+    page_no = start_page_no
+    hit_limit = False
+    try:
+        if len(pdf_doc) == 0:
+            raise ValueError("This PDF has no pages.")
+        try:
+            with pdfplumber.open(path) as pdf:
+                if len(pdf.pages) == 0:
+                    raise ValueError("This PDF has no pages.")
+                for i, pl_page in enumerate(pdf.pages):
+                    if page_no >= MAX_PAGES:
+                        hit_limit = True
+                        break
+                    if b.pos:
+                        b.add("\n\n")
+                    w_pt = max(float(pl_page.width or 1), 1.0)
+                    h_pt = max(float(pl_page.height or 1), 1.0)
+                    scale = min(300.0 / 72.0, float(MAX_LONG_EDGE) / max(w_pt, h_pt))
+                    img = pdf_doc[i].render(scale=scale).to_pil()
+                    if _pdf_text_page(pl_page, page_no, b):
+                        doc.pages.append(Page(page_no, img.width, img.height, "pdf_text",
+                                              preview_jpeg=_preview(img)))
+                    else:
+                        if not tesseract_available():
+                            raise RuntimeError("This PDF is scanned and Tesseract OCR is not installed.")
+                        doc.pages.append(_ocr_page(img, page_no, b, langs))
+                    page_no += 1
+        except PDFPasswordIncorrect as e:
+            raise ValueError("This PDF is password protected.") from e
+        except ValueError:
+            raise
+        except RuntimeError:
+            raise
+        except Exception as e:
+            raise ValueError("This PDF is corrupted or could not be read.") from e
+    finally:
+        if pdf_doc is not None:
+            pdf_doc.close()
+    return page_no, hit_limit
+
+
 def read_document(paths: list[Path]) -> Document:
     """Read files in order. PDFs use their text layer when present, otherwise OCR."""
     doc, b = Document(), _Builder()
@@ -182,47 +383,52 @@ def read_document(paths: list[Path]) -> Document:
         doc.warnings.append(f"OCR for {names} is not installed, so text in those scripts will not be read "
                             f"from photos. Install the Tesseract language packs: {' '.join(missing)}.")
     page_no = 0
+    hit_page_limit = False
 
     def next_page_sep():
         if b.pos:
             b.add("\n\n")
 
+    per_page_timeout = float(os.getenv("PDF_PAGE_TIMEOUT_S", "10"))
+
     for path in paths:
         path = Path(path)
         ext = path.suffix.lower()
+        if ext == ".docm":
+            raise ValueError("Macro-enabled Word documents (.docm) are not supported.")
         if ext == ".pdf":
-            import pdfplumber
-            import pypdfium2 as pdfium
-            with pdfplumber.open(path) as pdf:
-                pdf_doc = pdfium.PdfDocument(str(path))
-                for i, pl_page in enumerate(pdf.pages):
-                    if page_no >= MAX_PAGES:
-                        break
-                    next_page_sep()
-                    img = pdf_doc[i].render(scale=300 / 72).to_pil()
-                    if _pdf_text_page(pl_page, page_no, b):
-                        doc.pages.append(Page(page_no, img.width, img.height, "pdf_text",
-                                              preview_jpeg=_preview(img)))
-                    else:
-                        if not tesseract_available():
-                            raise RuntimeError("This PDF is scanned and Tesseract OCR is not installed.")
-                        doc.pages.append(_ocr_page(img, page_no, b, langs))
-                    page_no += 1
-                pdf_doc.close()
+            if page_no >= MAX_PAGES:
+                hit_page_limit = True
+                break
+            pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            fut = pool.submit(_read_pdf_file, path, page_no, b, langs, doc)
+            try:
+                page_no, pdf_hit = fut.result(timeout=per_page_timeout * MAX_PAGES)
+                if pdf_hit:
+                    hit_page_limit = True
+            except concurrent.futures.TimeoutError as e:
+                raise ValueError("Reading this PDF took too long and timed out.") from e
+            finally:
+                pool.shutdown(wait=False)
         elif ext in IMAGE_EXT:
             if page_no >= MAX_PAGES:
+                hit_page_limit = True
                 break
+            img = _open_image(path)
             if not tesseract_available():
                 raise RuntimeError("Tesseract OCR is not installed, so photos cannot be read.")
             next_page_sep()
-            doc.pages.append(_ocr_page(_open_image(path), page_no, b, langs))
+            doc.pages.append(_ocr_page(img, page_no, b, langs))
             page_no += 1
         elif ext == ".txt":
             next_page_sep()
-            b.add(path.read_text(encoding="utf-8"))
+            b.add(_read_txt(path))
+        elif ext == ".docx":
+            next_page_sep()
+            b.add(_read_docx(path))
         else:
             raise ValueError(f"Unsupported file type: {path.name}")
-    if page_no >= MAX_PAGES:
+    if hit_page_limit or page_no > MAX_PAGES:
         doc.warnings.append(f"Only the first {MAX_PAGES} pages were read.")
     for p in doc.pages:
         if not p.ok:

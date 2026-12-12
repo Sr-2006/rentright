@@ -75,7 +75,10 @@ WEB = ROOT / "web"
 MAX_FILES, MAX_BYTES = 15, 20 * 1024 * 1024
 MAX_RATE_TABLE = 10_000
 MAX_ASK_PER_JOB = 20
-ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
+ALLOWED_EXT = {
+    ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif",
+    ".tif", ".tiff", ".docx", ".txt",
+}
 AREAS = {"bengaluru", "other_corporation", "city_municipal_council", "other"}
 USES = {"residential", "commercial", "other_non_residential"}
 _JOB_ID_RX = re.compile(r"^[0-9a-f]{32}$")
@@ -443,6 +446,7 @@ def create_app(llm=None, translator=None) -> Starlette:
         )
         updir, paths = None, []
         if files:
+            from ingest.document import HEIF_AVAILABLE, sniff_magic
             updir = new_upload_dir()
             total = 0
             for i, f in enumerate(files):
@@ -451,12 +455,28 @@ def create_app(llm=None, translator=None) -> Starlette:
                     remove_upload_dir(updir)
                     return err(400, "Invalid filename.", code="invalid_filename", field="files")
                 ext = Path(name).suffix.lower()
+                if ext == ".docm":
+                    remove_upload_dir(updir)
+                    return err(
+                        400,
+                        "Macro-enabled Word documents (.docm) are not supported.",
+                        code="macros_not_supported",
+                        field="files",
+                    )
                 if ext not in ALLOWED_EXT:
                     remove_upload_dir(updir)
                     return err(
                         400,
-                        "Unsupported file type. Use photos (JPG, PNG, HEIC, WEBP) or PDF.",
+                        "Unsupported file type. Use photos (JPG, PNG, HEIC, WEBP, TIFF), PDF, DOCX or TXT.",
                         code="unsupported_file",
+                        field="files",
+                    )
+                if ext in (".heic", ".heif") and not HEIF_AVAILABLE:
+                    remove_upload_dir(updir)
+                    return err(
+                        400,
+                        "HEIC photos are not supported on this machine. Please share the photo as JPEG.",
+                        code="heic_unavailable",
                         field="files",
                     )
                 p = updir / f"{i:02d}{ext}"
@@ -475,7 +495,16 @@ def create_app(llm=None, translator=None) -> Starlette:
                 if file_bytes == 0:
                     remove_upload_dir(updir)
                     return err(400, "Uploaded file is empty.", code="empty_file", field="files")
-                await run_in_threadpool(p.write_bytes, b"".join(chunks))
+                raw_bytes = b"".join(chunks)
+                if not sniff_magic(ext, raw_bytes[:64]):
+                    remove_upload_dir(updir)
+                    return err(
+                        400,
+                        "File content does not match its extension.",
+                        code="file_type_mismatch",
+                        field="files",
+                    )
+                await run_in_threadpool(p.write_bytes, raw_bytes)
                 paths.append(p)
         job = state.store.new(req_data.language)
         state.store.submit(process, state, job, paths, text, answers, updir)
