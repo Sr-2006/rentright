@@ -36,6 +36,7 @@ from .report import (
     NoteOut,
     Report,
     Summary,
+    build_which_law_card,
     citation,
     label_text_for,
     now,
@@ -198,13 +199,43 @@ def _analyse_inner(
     done += 1
     report_progress("checking_law", done, total)
 
-    gi = GateInput(area=answers.area, monthly_rent=answers.monthly_rent or terms.monthly_rent,
+    typed_rent = answers.monthly_rent
+    agree_rent = terms.monthly_rent
+    gate_rent = typed_rent if typed_rent is not None else agree_rent
+    rent_source = "typed" if typed_rent is not None else ("agreement" if agree_rent is not None else "none")
+    rent_conflict: dict | None = None
+    confirm_items: list[dict] = []
+    if (
+        typed_rent is not None
+        and agree_rent is not None
+        and abs(typed_rent - agree_rent) / max(agree_rent, 1.0) > 0.05
+    ):
+        pct_diff = round(abs(typed_rent - agree_rent) / agree_rent * 100.0, 1)
+        rent_conflict = {
+            "typed_rent": typed_rent,
+            "agreement_rent": agree_rent,
+            "pct_diff": pct_diff,
+        }
+        msg = (
+            f"You entered Rs {typed_rent:,.0f}, while the agreement says Rs {agree_rent:,.0f}. "
+            "Rule checks used the agreement's figure; please confirm."
+        )
+        confirm_items.append({
+            "field": "monthly_rent",
+            "reason": "rent_conflict",
+            "typed_rent": typed_rent,
+            "agreement_rent": agree_rent,
+            "message": msg,
+        })
+        problems.append(msg)
+
+    gi = GateInput(area=answers.area, monthly_rent=gate_rent,
                    completion_year=answers.completion_year, use=answers.use,
                    plinth_area_sqm=answers.plinth_area_sqm, landlord_type=answers.landlord_type,
                    **({"current_year": current_year} if current_year else {}))
     g = gate_mod.evaluate(gi)
-    if terms.monthly_rent is None and gi.monthly_rent:
-        terms.monthly_rent = gi.monthly_rent
+    gate_out = GateOut(status=g.status.value, text=GATE_TEXT[g.status.value], reasons=g.reasons)
+    which_law = build_which_law_card(gate_out, rent_source)
 
     by_index = {c.index: c for c in clauses}
     notes_by_clause: dict[int, list[NoteOut]] = {
@@ -243,7 +274,7 @@ def _analyse_inner(
         partial_clauses = _build_clauses(clauses, partial_flags, notes_by_clause, masked, review)
         partial_rep = Report(
             created_at=now(), language="en",
-            gate=GateOut(status=g.status.value, text=GATE_TEXT[g.status.value], reasons=g.reasons),
+            gate=gate_out, which_law=which_law, rent_conflict=rent_conflict, confirm_items=list(confirm_items),
             summary=_summary_for(partial_clauses), key_facts=_key_facts_for(terms),
             clauses=partial_clauses, agreement_flags=partial_flags.get(None, []),
             problems=list(problems), analysed_on_translation=on_translation,
@@ -301,7 +332,7 @@ def _analyse_inner(
         problems.append(f"{len(review)} clause(s) could not be checked automatically; read them yourself.")
 
     report = Report(created_at=now(), language="en",
-                    gate=GateOut(status=g.status.value, text=GATE_TEXT[g.status.value], reasons=g.reasons),
+                    gate=gate_out, which_law=which_law, rent_conflict=rent_conflict, confirm_items=confirm_items,
                     summary=_summary_for(out_clauses), key_facts=_key_facts_for(terms), clauses=out_clauses,
                     agreement_flags=flags_by_clause.get(None, []), problems=problems,
                     analysed_on_translation=on_translation,

@@ -123,6 +123,13 @@ class GateOut(BaseModel):
     reasons: list[tuple[str, str]]
 
 
+class WhichLawCard(BaseModel):
+    applies_line: str
+    why_line: str
+    still_applies: list[dict[str, str]] = []
+    rent_source_note: str | None = None
+
+
 class Summary(BaseModel):
     attention: int
     attention_pending: int = 0
@@ -135,6 +142,9 @@ class Report(BaseModel):
     created_at: str
     language: str = "en"
     gate: GateOut
+    which_law: WhichLawCard | None = None
+    rent_conflict: dict | None = None
+    confirm_items: list[dict] = []
     summary: Summary
     key_facts: KeyFacts
     clauses: list[ClauseOut]
@@ -170,6 +180,38 @@ def status_for(flags: list[FlagOut], notes: list[NoteOut]) -> str:
     if flags:
         return "attention" if max(f.severity for f in flags) >= 2 else "noting"
     return "note" if notes else "standard"
+
+
+def build_which_law_card(gate_out: GateOut, rent_source: str, lawset=None) -> WhichLawCard:
+    """Build the 'Which law protects me?' summary strictly from the gate result and law set."""
+    ls = lawset or default_lawset()
+    if gate_out.status == "applies":
+        why_line = "The premises meet the Karnataka Rent Act's area, residential use, building age, and rent criteria."
+    else:
+        why_line = (
+            "The Karnataka Rent Act excludes homes above a rent ceiling "
+            "(Rs 3,500 in Part A areas or Rs 2,000 elsewhere) and buildings under 15 years old."
+        )
+    by_act: dict[str, list[str]] = {}
+    for entry in ls.entries.values():
+        if entry.get("authority_type") in ("binding_central_mandatory", "binding_central_default_rule"):
+            by_act.setdefault(entry["act"], []).append(entry["section"])
+    still_applies = [
+        {"act": act, "sections": ", ".join(secs)}
+        for act, secs in by_act.items()
+    ]
+    if rent_source == "typed":
+        rent_note = "The applicability gate used the monthly rent you typed."
+    elif rent_source == "agreement":
+        rent_note = "The applicability gate used the monthly rent read from the agreement."
+    else:
+        rent_note = "No monthly rent was entered or read from the agreement."
+    return WhichLawCard(
+        applies_line=gate_out.text,
+        why_line=why_line,
+        still_applies=still_applies,
+        rent_source_note=rent_note,
+    )
 
 
 def now() -> str:

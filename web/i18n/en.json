@@ -14,8 +14,8 @@
   "page": "Page {n}",
   "questions_title": "Three quick questions",
   "questions_why": "These decide which law applies to the house.",
-  "q_rent": "Monthly rent (₹)",
-  "q_rent_hint": "Leave empty to read it from the agreement.",
+  "q_rent": "Rent per month (from your agreement) (₹)",
+  "q_rent_hint": "Leave empty to read it from the agreement. This decides which law applies.",
   "q_age": "How old is the building?",
   "age_new": "Less than 15 years old",
   "age_old": "15 years or older",
@@ -110,5 +110,7 @@
   "legend_DEPARTS_FROM_LEGAL_DEFAULT": "Differs from a default rule in the law that the parties are allowed to change in writing.",
   "legend_DEPARTS_FROM_BENCHMARK": "Differs from the national Model Tenancy Act benchmark, which Karnataka has not adopted.",
   "pending_lawyer_note": "We have not yet had this provision checked by a lawyer.",
-  "attention_pending_note": "{n} of these depend on provisions awaiting verification"
+  "attention_pending_note": "{n} of these depend on provisions awaiting verification",
+  "which_law_title": "Which law protects me?",
+  "what_still_applies": "What still applies to you"
 }

@@ -145,6 +145,16 @@ function renderReport() {
     if (r.summary.attention_pending) ap.textContent = t("attention_pending_note", { n: r.summary.attention_pending });
   }
   $("#gate").textContent = r.gate.text;
+  const wl = $("#which-law");
+  if (wl && r.which_law) {
+    wl.hidden = false;
+    $("#wl-applies").textContent = r.which_law.applies_line || "";
+    $("#wl-why").textContent = r.which_law.why_line || "";
+    $("#wl-rent-src").textContent = r.which_law.rent_source_note || "";
+    $("#wl-still").replaceChildren(
+      ...(r.which_law.still_applies || []).map(a => el("li", { text: `${a.act} (${a.sections})` })),
+    );
+  }
   $("#n-notes").textContent = r.summary.notes ? t("vague_notes", { n: r.summary.notes }) : "";
   const probs = [...(state.warnings || []), ...r.problems];
   if (state.lang !== "en" && r.language !== state.lang) probs.unshift(t("translation_unavailable", { lang: LANGS[state.lang] }));

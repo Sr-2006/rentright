@@ -173,6 +173,14 @@ class BaseTranslator:
         def t(s): return self.translate(s, lang)
         r.language = lang
         r.gate.text = t(r.gate.text)
+        if getattr(r, "which_law", None):
+            r.which_law.applies_line = t(r.which_law.applies_line)
+            r.which_law.why_line = t(r.which_law.why_line)
+            if r.which_law.rent_source_note:
+                r.which_law.rent_source_note = t(r.which_law.rent_source_note)
+        for item in getattr(r, "confirm_items", []):
+            if isinstance(item, dict) and item.get("message"):
+                item["message"] = t(item["message"])
         r.problems = [t(p) for p in r.problems]
         r.disclaimer = t(r.disclaimer)
         r.notifications_note = t(r.notifications_note)
