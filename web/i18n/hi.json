@@ -133,6 +133,7 @@
   "preflight_model_ok": "मॉडल तैयार: {name}",
   "preflight_model_missing": "मॉडल तैयार नहीं: ollama pull {name} चलाएँ",
   "preflight_model_down": "व्याख्या मॉडल चालू नहीं है (संख्याएँ और छूटी बातें फिर भी जाँची जाती हैं)।",
+  "preflight_cpu_spill": "{name} GPU VRAM से बड़ा है और CPU RAM उपयोग कर रहा है (धीमा हो सकता है)। qwen2.5:3b बेहतर रहेगा।",
   "preflight_ocr_ok": "फ़ोटो पाठ पठन तैयार",
   "preflight_ocr_missing": "OCR पैक {pack} न होने से {lang} फ़ोटो नहीं पढ़े जा सकेंगे।",
   "preflight_tr_missing": "अनुवाद मॉडल सेट नहीं है; रिपोर्ट अंग्रेज़ी में रहेंगी।",

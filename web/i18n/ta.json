@@ -133,6 +133,7 @@
   "preflight_model_ok": "மாடல் தயார்: {name}",
   "preflight_model_missing": "மாடல் தயாராக இல்லை: ollama pull {name} இயக்கவும்",
   "preflight_model_down": "விளக்க மாடல் இயங்கவில்லை (எண்கள் மற்றும் விடுபட்டவை இன்னும் செயல்படும்).",
+  "preflight_cpu_spill": "{name} GPU VRAM-ஐ விட பெரியது மற்றும் CPU RAM பயன்படுத்துகிறது (மெதுவாகலாம்). qwen2.5:3b முயற்சிக்கவும்.",
   "preflight_ocr_ok": "புகைப்பட வாசிப்பு தயார்",
   "preflight_ocr_missing": "OCR தொகுப்பு {pack} இல்லாமல் {lang} புகைப்படங்களைப் படிக்க முடியாது.",
   "preflight_tr_missing": "மொழிபெயர்ப்பு மாடல் அமைக்கப்படவில்லை; அறிக்கை ஆங்கிலத்தில் இருக்கும்.",

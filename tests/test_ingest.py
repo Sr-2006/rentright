@@ -11,14 +11,27 @@ from ingest.document import tesseract_available
 
 FIX = Path(__file__).parent / "fixtures"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
+FALLBACK_FONTS = (
+    FONT,
+    "C:/Windows/Fonts/arial.ttf",
+    "C:/Windows/Fonts/times.ttf",
+    "C:/Windows/Fonts/calibri.ttf",
+)
 TEXT = (FIX / "sample_agreement.txt").read_text(encoding="utf-8")
 PAGE_TEXT = TEXT[TEXT.index("1. The tenancy"):TEXT.index("6. At the time")].strip()
+
+
+def _load_font(size: int = 30):
+    for fp in FALLBACK_FONTS:
+        if Path(fp).exists():
+            return ImageFont.truetype(fp, size)
+    return ImageFont.load_default(size=size)
 
 
 def render_page(text: str, path: Path, angle: float = 0, blur: float = 0) -> Path:
     img = Image.new("RGB", (1654, 2339), "white")  # A4 at 200 dpi
     d = ImageDraw.Draw(img)
-    font = ImageFont.truetype(FONT, 30)
+    font = _load_font(30)
     y = 120
     for para in text.split("\n\n"):
         for line in textwrap.wrap(" ".join(para.split()), 78):

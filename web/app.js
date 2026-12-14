@@ -162,6 +162,7 @@ function renderPreflight(h) {
   const items = [];
   if (h.llm && h.llm.ok) {
     items.push(el("div", { class: "pf-item ok", text: t("preflight_model_ok", { name: h.llm.model || "local" }) }));
+    if (h.llm.cpu_spill) items.push(el("div", { class: "pf-item warn", text: t("preflight_cpu_spill", { name: h.llm.model || "local" }) }));
   } else {
     const msg = (h.llm && h.llm.message) || "";
     const txt = msg.includes("ollama pull") ? t("preflight_model_missing", { name: (h.llm && h.llm.model) || "qwen2.5:3b" }) : t("preflight_model_down");
@@ -449,6 +450,9 @@ async function poll() {
   const timeoutS = (state.healthData && state.healthData.job_timeout_s) || 900;
   const watchdogMs = (typeof window.RR_WATCHDOG_MS === "number") ? window.RR_WATCHDOG_MS : (timeoutS + 60) * 1000;
   if (Date.now() - pollState.startedAt >= watchdogMs) {
+    const j = state.job;
+    state.job = null;
+    if (j) fetch(`api/jobs/${j}/cancel`, { method: "POST" }).catch(() => {});
     clearPollTimer();
     return fail(t("watchdog_timeout"));
   }
@@ -1228,7 +1232,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   $$("[data-nav=condition]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "condition"); show("condition"); window.openCondition?.(); }));
   $$("[data-nav=compare]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState(null, "", "compare"); show("compare"); window.openCompare?.(); }));
   on("#clear-device", "click", clearAllLocal);
-  on("#retry-same", "click", () => submitCore($("#questions")));
+  on("#retry-same", "click", () => {
+    if (state.job) { const j = state.job; state.job = null; fetch(`api/jobs/${j}/cancel`, { method: "POST" }).catch(() => {}); }
+    submitCore($("#questions"));
+  });
   $$("input[name=age]").forEach(r => r.addEventListener("change", () => {
     const ey = $("#exact-year");
     if (ey) ey.hidden = !$("input[name=age][value=exact]")?.checked;

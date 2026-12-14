@@ -1,8 +1,10 @@
 """Base client: structured JSON output, schema validation, retry, cache, masking guard."""
 import json
 import logging
+import os
+import threading
 import time
-from typing import Type, TypeVar
+from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -38,20 +40,21 @@ class BaseLLM:
     provider = "base"
 
     def __init__(self, model: str, cache: DiskCache | None = None, timeout_s: float = 60,
-                 retry_budget_s: float = 150):
+                 retry_budget_s: float | None = None):
         self.model = model
         self.cache = cache
         self.timeout_s = timeout_s
-        self.retry_budget_s = retry_budget_s
+        self.retry_budget_s = float(os.getenv("LLM_RETRY_BUDGET_S", "90")) if retry_budget_s is None else retry_budget_s
         self.calls = 0
         self.seconds = 0.0
+        self._prompt_ctx = threading.local()
 
     # Subclasses implement this: return the model's raw text answer.
     def _complete(self, system: str, user: str, schema: dict) -> str:
         raise NotImplementedError
 
     def generate_json(self, prompt_id: str, prompt_version: str, system: str, user: str,
-                      schema: Type[M]) -> M:
+                      schema: type[M]) -> M:
         found = find_personal_data(user)
         if found:
             log.warning("refusing unmasked input to %s: kinds=%s", self.provider, ",".join(found))
@@ -72,25 +75,29 @@ class BaseLLM:
                     pass
         last_err: Exception | None = None
         prompt = user
-        for attempt in range(2):
-            found_prompt = find_personal_data(prompt)
-            if found_prompt:
-                log.warning("refusing unmasked prompt to %s: kinds=%s", self.provider, ",".join(found_prompt))
-                raise UnmaskedInputError(
-                    f"Personal details ({', '.join(found_prompt)}) could not be hidden safely, so the check was stopped."
-                )
-            raw = self._call_with_backoff(system_full, prompt, json_schema)
-            try:
-                result = schema.model_validate_json(_strip_fences(raw))
-            except (ValidationError, ValueError) as e:
-                last_err = e
-                log.warning("%s: invalid output on attempt %d: %s", prompt_id, attempt + 1, str(e)[:200])
-                prompt = (user + "\n\nYour previous answer was not valid JSON for the schema. "
-                          "Reply again with JSON only.")
-                continue
-            if self.cache and key:
-                self.cache.put(key, result.model_dump_json())
-            return result
+        self._prompt_ctx.prompt_id = prompt_id
+        try:
+            for attempt in range(2):
+                found_prompt = find_personal_data(prompt)
+                if found_prompt:
+                    log.warning("refusing unmasked prompt to %s: kinds=%s", self.provider, ",".join(found_prompt))
+                    raise UnmaskedInputError(
+                        f"Personal details ({', '.join(found_prompt)}) could not be hidden safely, so the check was stopped."
+                    )
+                raw = self._call_with_backoff(system_full, prompt, json_schema)
+                try:
+                    result = schema.model_validate_json(_strip_fences(raw))
+                except (ValidationError, ValueError) as e:
+                    last_err = e
+                    log.warning("%s: invalid output on attempt %d: %s", prompt_id, attempt + 1, str(e)[:200])
+                    prompt = (user + "\n\nYour previous answer was not valid JSON for the schema. "
+                              "Reply again with JSON only.")
+                    continue
+                if self.cache and key:
+                    self.cache.put(key, result.model_dump_json())
+                return result
+        finally:
+            self._prompt_ctx.prompt_id = None
         raise NeedsManualReview(f"{prompt_id}: {last_err}")
 
     def _call_with_backoff(self, system: str, user: str, schema: dict) -> str:
@@ -107,7 +114,10 @@ class BaseLLM:
                 if attempt == 2 or elapsed_budget + delay >= self.retry_budget_s:
                     raise LLMUnavailable(str(e)) from e
                 log.warning("transient error, retrying in %.0fs: %s", delay, e)
-                time.sleep(delay)
+                end_sleep = time.monotonic() + delay
+                while time.monotonic() < end_sleep:
+                    check_stop()
+                    time.sleep(min(0.25, max(0.01, end_sleep - time.monotonic())))
                 delay *= 2
             finally:
                 dt = time.monotonic() - t0

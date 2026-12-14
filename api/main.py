@@ -1055,6 +1055,16 @@ def create_app(llm=None, translator=None) -> Starlette:
                 models = c.ping()
                 if not any(m == c.model or m.split(":")[0] == c.model for m in models):
                     out["llm"].update(ok=False, message=f"Model not installed. Run: ollama pull {c.model}")
+                elif hasattr(c, "ps"):
+                    for rm in c.ps():
+                        rname = rm.get("name", "")
+                        if rname == c.model or rname.split(":")[0] == c.model:
+                            sz = int(rm.get("size") or 0)
+                            vram = int(rm.get("size_vram") or 0)
+                            out["llm"]["size_bytes"] = sz
+                            out["llm"]["vram_bytes"] = vram
+                            out["llm"]["cpu_spill"] = sz > 0 and (sz - vram) > 256 * 1024 * 1024
+                            break
         except LLMUnavailable as e:
             out["llm"] = {"ok": False, "message": str(e)}
         t = state.translator

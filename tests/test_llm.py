@@ -4,13 +4,15 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 from pydantic import BaseModel
 
 from pipeline.llm import LLMUnavailable, NeedsManualReview, UnmaskedInputError
+from pipeline.llm.base import BaseLLM
 from pipeline.llm.cache import DiskCache
-from pipeline.llm.fake import FakeLLM
 from pipeline.llm.factory import get_client
+from pipeline.llm.fake import FakeLLM
 from pipeline.llm.ollama import OllamaClient
 from pipeline.masking import mask
 
@@ -79,7 +81,17 @@ class TestBaseClient(unittest.TestCase):
 
 
 class _FakeOllama(BaseHTTPRequestHandler):
-    last_body: dict = {}
+    last_body: ClassVar[dict] = {}
+
+    def do_GET(self):
+        if self.path == "/api/ps":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"models": [{"name": "qwen2.5:3b", "size": 2_000_000_000, "size_vram": 2_000_000_000}]}).encode())
+            return
+        self.send_response(404)
+        self.end_headers()
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -133,6 +145,36 @@ class TestOllama(unittest.TestCase):
     def test_model_required(self):
         with self.assertRaises(LLMUnavailable):
             OllamaClient("", self.url)
+
+    def test_prompt_tuned_options_and_ps(self):
+        c = OllamaClient("qwen2.5:3b", self.url, num_ctx=4096)
+        self.assertEqual(c.generate_json("judge", "1", "sys", "hello", Out).n, 7)
+        b = _FakeOllama.last_body
+        self.assertEqual(b["options"]["num_ctx"], 2048)
+        self.assertIn("num_predict", b["options"])
+        self.assertEqual(b.get("keep_alive"), "10m")
+        self.assertEqual(len(c.ps()), 1)
+
+    def test_stop_signal_cancels_retry_sleep(self):
+        from pipeline.llm.base import TransientError
+        from pipeline.runtime import STOP_CHECK, JobCancelled
+
+        stopped = {"v": False}
+        tok = STOP_CHECK.set(lambda: "cancelled" if stopped["v"] else None)
+
+        class _FlakyLLM(BaseLLM):
+            provider = "flaky"
+
+            def _complete(self, system: str, user: str, schema: dict) -> str:
+                stopped["v"] = True
+                raise TransientError("timeout")
+
+        llm = _FlakyLLM("x", retry_budget_s=60)
+        try:
+            with self.assertRaises(JobCancelled):
+                llm.generate_json("judge", "1", "sys", "hello", Out)
+        finally:
+            STOP_CHECK.reset(tok)
 
 
 class TestFactory(unittest.TestCase):

@@ -133,6 +133,7 @@
   "preflight_model_ok": "మోడల్ సిద్ధంగా ఉంది: {name}",
   "preflight_model_missing": "మోడల్ సిద్ధంగా లేదు: ollama pull {name} అమలు చేయండి",
   "preflight_model_down": "వివరణ మోడల్ నడవడం లేదు (సంఖ్యలు, లోపాలు ఇప్పటికీ పని చేస్తాయి).",
+  "preflight_cpu_spill": "{name} GPU VRAM మించి CPU RAM ఉపయోగిస్తోంది (నెమ్మదిగా ఉండవచ్చు). qwen2.5:3b ప్రయత్నించండి.",
   "preflight_ocr_ok": "ఫోటో చదవడం సిద్ధం",
   "preflight_ocr_missing": "OCR ప్యాక్ {pack} లేనందున {lang} ఫోటోలు చదవలేము.",
   "preflight_tr_missing": "అనువాద మోడల్ సిద్ధంగా లేదు; నివేదిక ఆంగ్లంలో ఉంటుంది.",

@@ -132,6 +132,7 @@
   "preflight_model_ok": "Model ready: {name}",
   "preflight_model_missing": "Model not ready: run ollama pull {name}",
   "preflight_model_down": "Explanation model not running (numbers, gaps and wording still work).",
+  "preflight_cpu_spill": "{name} exceeds GPU VRAM and is spilling to CPU RAM (may run slowly). Consider qwen2.5:3b.",
   "preflight_ocr_ok": "Photo reading ready",
   "preflight_ocr_missing": "{lang} photos cannot be read until OCR pack {pack} is installed.",
   "preflight_tr_missing": "Translation model not set up on this laptop; reports stay in English.",

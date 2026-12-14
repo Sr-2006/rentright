@@ -133,6 +133,7 @@
   "preflight_model_ok": "ಮಾದರಿ ಸಿದ್ಧವಾಗಿದೆ: {name}",
   "preflight_model_missing": "ಮಾದರಿ ಸಿದ್ಧವಾಗಿಲ್ಲ: ollama pull {name} ಚಲಾಯಿಸಿ",
   "preflight_model_down": "ವಿವರಣಾ ಮಾದರಿ ಚಾಲನೆಯಲ್ಲಿಲ್ಲ (ಸಂಖ್ಯೆಗಳು ಮತ್ತು ಕೊರತೆಗಳ ಪರಿಶೀಲನೆ ಇನ್ನೂ ಕೆಲಸ ಮಾಡುತ್ತದೆ).",
+  "preflight_cpu_spill": "{name} GPU ಮೆಮೊರಿ ಮೀರಿದ್ದು CPU RAM ಬಳಸುತ್ತಿದೆ (ನಿಧಾನವಾಗಬಹುದು). qwen2.5:3b ಬಳಸಿ ನೋಡಿ.",
   "preflight_ocr_ok": "ಫೋಟೋ ಪಠ್ಯ ಓದುವಿಕೆ ಸಿದ್ಧವಾಗಿದೆ",
   "preflight_ocr_missing": "OCR ಪ್ಯಾಕ್ {pack} ಇಲ್ಲದಿರುವುದರಿಂದ {lang} ಫೋಟೋಗಳನ್ನು ಓದಲಾಗುವುದಿಲ್ಲ.",
   "preflight_tr_missing": "ಭಾಷಾಂತರ ಮಾದರಿ ಸ್ಥಾಪಿಸಲಾಗಿಲ್ಲ; ವರದಿ ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿರುತ್ತದೆ.",
