@@ -150,7 +150,7 @@ class TestOllama(unittest.TestCase):
         c = OllamaClient("qwen2.5:3b", self.url, num_ctx=4096)
         self.assertEqual(c.generate_json("judge", "1", "sys", "hello", Out).n, 7)
         b = _FakeOllama.last_body
-        self.assertEqual(b["options"]["num_ctx"], 2048)
+        self.assertEqual(b["options"]["num_ctx"], 3072)
         self.assertIn("num_predict", b["options"])
         self.assertEqual(b.get("keep_alive"), "10m")
         self.assertEqual(len(c.ps()), 1)

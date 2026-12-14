@@ -6,13 +6,13 @@ import urllib.request
 from .base import BaseLLM, LLMUnavailable, TransientError
 
 _PROMPT_OPTIONS: dict[str, tuple[int, int]] = {
-    "categorise": (2048, 256),
-    "judge": (2048, 448),
-    "explain": (2048, 256),
-    "ask": (2048, 384),
-    "split": (2048, 512),
-    "extract_terms": (4096, 512),
-    "compare": (3072, 384),
+    "categorise": (3072, 256),
+    "judge": (3072, 320),
+    "explain": (3072, 224),
+    "ask": (3072, 320),
+    "split": (3072, 448),
+    "extract_terms": (3072, 448),
+    "compare": (3072, 320),
 }
 
 
