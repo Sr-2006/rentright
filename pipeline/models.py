@@ -62,6 +62,7 @@ class Flag:
     clause_index: int | None = None
     evidence: str | None = None    # exact clause words the flag rests on (LLM flags)
     span: tuple[int, int] | None = None  # evidence offsets within the clause text
+    explanation_hint: tuple[str, str, str] | None = None  # (what_it_says, why_it_matters, ask) from judge v2
 
 
 @dataclass

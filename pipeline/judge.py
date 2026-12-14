@@ -37,6 +37,8 @@ class JudgeOut(BaseModel):
     entry_ids: list[str] = []
     reason: str = ""
     evidence: str = ""
+    what_it_says: str = ""
+    ask: str = ""
 
 
 def allowed_labels(entry: dict) -> list[str]:
@@ -87,9 +89,13 @@ def judge_clause(
     ls: LawSet | None = None,
     rs: ReferenceSet | None = None,
     drop_reasons_out: dict[str, int] | None = None,
+    skip_entry_ids: set[str] | None = None,
 ) -> Flag | None:
     ls, rs = ls or default_lawset(), rs or default_refset()
     law, refs = candidates(clause.category, gate, ls, rs)
+    if skip_entry_ids:
+        law = [e for e in law if e["id"] not in skip_entry_ids]
+        refs = [r for r in refs if r["id"] not in skip_entry_ids]
     if not (law or refs):
         return None
     version, system, user = prompts.render(
@@ -120,8 +126,13 @@ def judge_clause(
             drop_reasons_out["quote_not_found"] = drop_reasons_out.get("quote_not_found", 0) + 1
         log.info("clause %s: dropped flag, evidence not found verbatim: %r", clause.index, out.evidence[:80])
         return None
+    what, ask_q = out.what_it_says.strip(), out.ask.strip()
+    hint: tuple[str, str, str] | None = None
+    if ids and not ids[0].startswith("REF-") and what and ask_q:
+        entry = ls.get(ids[0])
+        hint = (what, entry["rule"] if entry else "", ask_q)
     return Flag(out.label, ids, out.reason.strip(), clause.category, "llm", clause.index,
-                clause.text[span[0]:span[1]], span)
+                clause.text[span[0]:span[1]], span, explanation_hint=hint)
 
 
 def judge_all(
@@ -131,6 +142,7 @@ def judge_all(
     on_clause: Callable[[Clause], None] | None = None,
     degraded_out: list[str] | None = None,
     drop_reasons_out: dict[str, int] | None = None,
+    skip_by_clause: dict[int, set[str]] | None = None,
 ) -> tuple[list[Flag], list[int]]:
     flags, review = [], []
     for c in clauses:
@@ -138,7 +150,8 @@ def judge_all(
             continue
         check_stop()
         try:
-            f = judge_clause(c, gate, llm, drop_reasons_out=drop_reasons_out)
+            sk = skip_by_clause.get(c.index) if skip_by_clause else None
+            f = judge_clause(c, gate, llm, drop_reasons_out=drop_reasons_out, skip_entry_ids=sk)
         except LLMUnavailable as e:
             if degraded_out is None:
                 raise

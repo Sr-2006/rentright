@@ -98,11 +98,54 @@ class TestSampleAcceptance(unittest.TestCase):
 
 class TestDemoModel(unittest.TestCase):
     def test_demo_model_finds_most_sample_issues(self):
-        report = analyse(TEXT, ANS, FakeLLM(demo_responder), current_year=2026)
+        llm = FakeLLM(demo_responder)
+        report = analyse(TEXT, ANS, llm, current_year=2026)
         got = flags_by_clause(report)
         expected = {(f["clause"], f["label"]) for f in EXP["expected_flags"]}
         found = {(c, lab) for c, lab, _ in got}
         self.assertEqual(expected, found)
+        self.assertFalse(any(pid == "explain" for pid, _ in llm.prompts))
+
+    def test_judge_hint_reused_and_illegal_word_blocked(self):
+        from pipeline.explain import explain
+        from pipeline.judge import judge_clause
+        from pipeline.models import Flag, GateStatus
+        from pipeline.splitter import Clause
+
+        calls = []
+
+        def fake(pid, user):
+            calls.append(pid)
+            return {
+                "label": "DEPARTS_FROM_BENCHMARK",
+                "entry_ids": ["MTA-21"],
+                "reason": "Landlord may terminate on arbitrary notice.",
+                "evidence": "without any reason",
+                "what_it_says": "This lets the landlord end the tenancy without any reason.",
+                "ask": "Can eviction require a statutory ground?",
+            }
+
+        c = Clause(index=1, kind="clause", number="1",
+                   text="The landlord may evict the tenant without any reason.",
+                   start=0, end=52, category="eviction_default")
+        f = judge_clause(c, GateStatus.DOES_NOT_APPLY, FakeLLM(fake))
+        self.assertIsNotNone(f)
+        self.assertIsNotNone(f.explanation_hint)
+        ex = explain(f, c.text, FakeLLM(fake))
+        self.assertEqual(calls, ["judge"])
+        self.assertEqual(ex.what_it_says, "This lets the landlord end the tenancy without any reason.")
+
+        bad_flag = Flag("DEPARTS_FROM_BENCHMARK", ["MTA-21"], "One-sided eviction.",
+                        explanation_hint=("This clause is illegal here.", "Benchmark rule.", "Ask to remove?"))
+        ex_bad = explain(bad_flag, c.text, FakeLLM(fake))
+        self.assertNotIn("illegal", ex_bad.what_it_says.lower())
+
+        skipped = judge_clause(
+            Clause(index=2, kind="clause", number="2", text="Deposit is 5 months rent.",
+                   start=0, end=25, category="security_deposit"),
+            GateStatus.DOES_NOT_APPLY, FakeLLM(fake), skip_entry_ids={"MTA-11-1"},
+        )
+        self.assertIsNone(skipped)
 
 
 if __name__ == "__main__":

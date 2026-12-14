@@ -17,7 +17,7 @@ CATEGORIES = ("registration_duration", "security_deposit", "damage_wear_and_tear
               "rent_and_charges", "lock_in_termination", "eviction_default", "landlord_entry", "other")
 Category = Literal["registration_duration", "security_deposit", "damage_wear_and_tear", "maintenance_repairs",
                    "rent_and_charges", "lock_in_termination", "eviction_default", "landlord_entry", "other"]
-BATCH = 8
+BATCH = 12
 
 
 class Item(BaseModel):

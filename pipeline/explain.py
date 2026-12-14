@@ -68,6 +68,17 @@ def explain(flag: Flag, clause_text: str | None, llm) -> Explanation:
 
     entry = default_lawset().get(first)
     fallback = Explanation(flag.message, entry["rule"] if entry else "", "Can we discuss this clause before signing?")
+    if flag.explanation_hint:
+        h_what, h_why, h_ask = flag.explanation_hint
+        hint_txt = f"{h_what} {h_why} {h_ask}"
+        if flag.label != "CONFLICTS_WITH_BINDING_LAW" and ILLEGAL.search(hint_txt):
+            log.info("explanation hint used forbidden wording; using fixed text")
+            return fallback
+        return Explanation(
+            h_what.strip() or flag.message,
+            h_why.strip() or (entry["rule"] if entry else ""),
+            h_ask.strip() or fallback.ask,
+        )
     if llm is None or not clause_text or entry is None:
         return fallback
     version, system, user = prompts.render(

@@ -148,7 +148,14 @@ def judge(user: str) -> dict:
             continue
         m = re.search(pattern, text, re.I)
         if m:
-            return {"label": label, "entry_ids": [eid], "reason": reason, "evidence": m.group(0).strip(" ,;")}
+            return {
+                "label": label,
+                "entry_ids": [eid],
+                "reason": reason,
+                "evidence": m.group(0).strip(" ,;"),
+                "what_it_says": reason,
+                "ask": "Can we change this clause before signing?",
+            }
     return {"label": "NO_ISSUE_FOUND", "entry_ids": [], "reason": "", "evidence": ""}
 
 

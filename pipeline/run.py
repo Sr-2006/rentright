@@ -388,6 +388,12 @@ def _analyse_inner(
         done += 1
         report_progress("checking_law", done, total)
 
+    ruled = {(f.clause_index, e) for f in rule_flags for e in f.entry_ids}
+    ruled_by_clause: dict[int, set[str]] = {}
+    for f in rule_flags:
+        if f.clause_index is not None:
+            ruled_by_clause.setdefault(f.clause_index, set()).update(f.entry_ids)
+
     drop_reasons: dict[str, int] = {}
     if degraded_reasons:
         llm_flags, judge_review = [], set()
@@ -395,10 +401,10 @@ def _analyse_inner(
         llm_flags, judge_review = judge_all(
             clauses, g.status, llm, on_clause=_on_judge_clause,
             degraded_out=degraded_reasons, drop_reasons_out=drop_reasons,
+            skip_by_clause=ruled_by_clause,
         )
     review |= set(judge_review)
 
-    ruled = {(f.clause_index, e) for f in rule_flags for e in f.entry_ids}
     llm_flags = [f for f in llm_flags if not any((f.clause_index, e) in ruled for e in f.entry_ids)]
 
     valid_flags: list[Flag] = []
