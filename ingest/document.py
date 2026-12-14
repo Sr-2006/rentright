@@ -141,7 +141,8 @@ def _configure_pytesseract() -> None:
     cmd = find_tesseract()
     if cmd:
         import pytesseract
-        pytesseract.pytesseract.tesseract_cmd = cmd
+        if hasattr(pytesseract, "pytesseract"):
+            pytesseract.pytesseract.tesseract_cmd = cmd
 
 
 def ocr_languages() -> str:
@@ -346,7 +347,7 @@ def detect_and_fix_rotation(img: Image.Image) -> tuple[Image.Image, int]:
         conf = float(osd.get("orientation_conf", 0.0) or 0.0)
     except (TypeError, ValueError):
         return img, 0
-    if rot in (90, 180, 270) and conf >= 5.0:
+    if rot in (90, 180, 270) and conf >= 2.0:
         return img.rotate(-rot, expand=True), rot
     return img, 0
 
@@ -401,7 +402,7 @@ def _ocr_page(
         if page_langs != langs:
             used_langs = page_langs
             rerun_conf, rerun_data, _ = _run_psm_pass(clean, used_langs, best_psm, pytesseract)
-            if rerun_conf >= best_conf - 2.0:
+            if page_langs == "eng" or rerun_conf >= best_conf - 2.0:
                 best_conf, best_data = rerun_conf, rerun_data
 
     last_line = None

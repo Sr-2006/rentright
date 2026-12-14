@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -21,6 +21,17 @@ def _missing_packs() -> list[str]:
 _MISSING = _missing_packs()
 
 
+def _indic_font(size: int = 36):
+    for fp in (
+        "C:/Windows/Fonts/Nirmala.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+    ):
+        if Path(fp).exists():
+            return ImageFont.truetype(fp, size)
+    return ImageFont.load_default(size=size)
+
+
 @pytest.mark.requires_tesseract_packs
 @pytest.mark.skipif(bool(_MISSING), reason=f"Tesseract or Indic packs missing on host: {', '.join(_MISSING)}")
 @pytest.mark.parametrize(
@@ -36,9 +47,9 @@ _MISSING = _missing_packs()
 def test_indic_ocr_smoke(tmp_path, code, sample):
     from ingest import document as doc_mod
 
-    im = Image.new("RGB", (600, 150), (255, 255, 255))
+    im = Image.new("RGB", (900, 180), (255, 255, 255))
     d = ImageDraw.Draw(im)
-    d.text((20, 40), sample, fill=(0, 0, 0))
+    d.text((30, 50), sample, fill=(0, 0, 0), font=_indic_font(36))
     img_p = tmp_path / f"{code}.png"
     im.save(img_p)
     doc = doc_mod.read_document([img_p])

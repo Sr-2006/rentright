@@ -11,7 +11,7 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -319,14 +319,27 @@ def _clean_control_spec(idx: int) -> tuple[str, dict]:
     return text, meta
 
 
+def _ocr_font(size: int = 30):
+    for fp in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "C:/Windows/Fonts/calibri.ttf",
+    ):
+        if Path(fp).exists():
+            return ImageFont.truetype(fp, size)
+    return ImageFont.load_default(size=size)
+
+
 def _render_ocr_variant(variant: str, lines: list[str]) -> Image.Image:
     w, h = 1100, 1400
     img = Image.new("RGB", (w, h), (250, 250, 250))
     draw = ImageDraw.Draw(img)
-    y = 60
+    font = _ocr_font(30)
+    y = 80
     for ln in lines:
-        draw.text((60, y), ln, fill=(15, 15, 15))
-        y += 38
+        draw.text((70, y), ln, fill=(15, 15, 15), font=font)
+        y += 58
     if variant == "skew_3":
         return img.rotate(3, expand=True, fillcolor=(248, 248, 248))
     if variant == "skew_7":

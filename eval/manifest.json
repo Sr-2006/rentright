@@ -355,7 +355,7 @@
       "kind": "non_rental"
     },
     "eval/data/gold-036.png": {
-      "sha256": "4ca23dc4cfee1563936dc2bc16c42f68123e2c8039effe1d93cc4777b5ec9cf5",
+      "sha256": "7437b2f64b440ce3acfed3b8f162fa5147193f7b7f2391798b82b70af4fe41c9",
       "split": "test",
       "kind": "ocr_variant"
     },
@@ -370,7 +370,7 @@
       "kind": "ocr_variant"
     },
     "eval/data/gold-037.png": {
-      "sha256": "c046ee094d7c48f8dc26e1c6738a78c8b6113395aedb3a2cc8efe52eb376bd00",
+      "sha256": "5b4acc7c0a5a16d7b8e0dd10f00780aac411d898e2f7609645aaa4c2e6a90636",
       "split": "test",
       "kind": "ocr_variant"
     },
@@ -385,7 +385,7 @@
       "kind": "ocr_variant"
     },
     "eval/data/gold-038.png": {
-      "sha256": "5b0073b3f9caca6e3e6c9ac69f8954d82e9ffbae2284b9e7a9449548b8cbefe7",
+      "sha256": "3d15c1bbaeb5b6a9312cee23f50c856aee97aef2115761cfaa8e4f3178b9df09",
       "split": "test",
       "kind": "ocr_variant"
     },
@@ -400,7 +400,7 @@
       "kind": "ocr_variant"
     },
     "eval/data/gold-039.png": {
-      "sha256": "ccbe12f7a1292df86279f85e914346d282e89497fa25363a00eff869aaa2de7d",
+      "sha256": "4cba73542fcd0427aec3c34d59f4db17f7c622faf26fa1cbafcb51ceb06984dd",
       "split": "dev",
       "kind": "ocr_variant"
     },
@@ -415,7 +415,7 @@
       "kind": "ocr_variant"
     },
     "eval/data/gold-040.png": {
-      "sha256": "5f42365434ce335839f6b94355ea7642b40daac946eec1c7953cff509cb73509",
+      "sha256": "0af06de9f67e8a85b22670c6972acce6f69631cb11234d69b6a9711ff8bfdad5",
       "split": "test",
       "kind": "ocr_variant"
     },
@@ -430,7 +430,7 @@
       "kind": "ocr_variant"
     },
     "eval/data/gold-041.png": {
-      "sha256": "86440af7d85cc728e5d86b97f5b059ab408e110b5081f8fd6d209388b9bf0153",
+      "sha256": "aa7c5f05534a59310941511cb0ef629cd0c8a1e9167921339316a48783d0968d",
       "split": "test",
       "kind": "ocr_variant"
     },

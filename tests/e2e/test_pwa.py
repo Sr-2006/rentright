@@ -29,6 +29,7 @@ def test_service_worker_registers_and_shell_works_offline(live_server_url):
             }"""
         )
         assert sw_ok is True
+        page.wait_for_selector("#preflight .pf-item", timeout=5000)
 
         # Simulate server unreachable on /api/health
         ctx.route("**/api/health", lambda route: route.abort())

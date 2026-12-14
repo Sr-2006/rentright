@@ -1,6 +1,6 @@
 # RentRight Evaluation Summary (mode=fake, provider=fake, model=fake)
 
-- Date: 2026-12-12T16:04:32Z
+- Date: 2026-12-14T06:41:33Z
 - Lawset version: `f0ba74379168 (2026-10-17; as amended to Karnataka Act 07 of 2026)`
 - Agreements evaluated: 24
 - Overall hard gates passed: **True**
@@ -39,4 +39,12 @@
 - Masking recall: 1.0
 - Clean FP per 100 clauses: 0.0
 - Translation token integrity: 1.0
-- Median / Mean seconds: 0.203s / 0.208s
+- Median / Mean seconds: 0.11s / 0.12s
+
+## Citations from general chatbots (hand-reviewed)
+
+| System | Correct | Incorrect | Misgrounded | Wrong law | Invented |
+| --- | --- | --- | --- | --- | --- |
+| chatgpt | 0 | 0 | 0 | 0 | 0 |
+| gemini | 0 | 0 | 0 | 0 | 0 |
+| claude | 0 | 0 | 0 | 0 | 0 |

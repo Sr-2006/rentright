@@ -12,21 +12,29 @@
 <body>
 <a class="skip-link" href="#app" data-t="skip_to_main">Skip to main content</a>
 <header class="top">
-  <div class="brand">
-    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="22" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="9" y="10" width="14" height="4" rx="1" fill="#FFE58A"/><path d="M9 19h14M9 23h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span data-t="app_name">RentRight</span>
-  </div>
-  <div class="lang">
-    <span id="translating-status" class="translating-pill" role="status" hidden data-t="translating_msg"></span>
-    <label class="sr-only" for="lang-select" data-t="language">Language</label>
-    <select id="lang-select">
-      <option value="en" lang="en">English</option>
-      <option value="kn" lang="kn">ಕನ್ನಡ</option>
-      <option value="hi" lang="hi">हिंदी</option>
-      <option value="te" lang="te">తెలుగు</option>
-      <option value="ta" lang="ta">தமிழ்</option>
-      <option value="ml" lang="ml">മലയാളം</option>
-    </select>
+  <div class="top-inner">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="22" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="9" y="10" width="14" height="4" rx="1" fill="#FFE58A"/><path d="M9 19h14M9 23h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <span data-t="app_name">RentRight</span>
+    </div>
+    <nav class="top-nav" aria-label="Workspace">
+      <a class="nav-pill" href="compare" data-nav="compare" data-t="cmp_link"></a>
+      <a class="nav-pill" href="condition" data-nav="condition" data-t="cond_link"></a>
+      <a class="nav-pill" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
+      <a class="nav-pill" href="help" data-nav="help" data-t="help_link"></a>
+    </nav>
+    <div class="lang">
+      <span id="translating-status" class="translating-pill" role="status" hidden data-t="translating_msg"></span>
+      <label class="sr-only" for="lang-select" data-t="language">Language</label>
+      <select id="lang-select">
+        <option value="en" lang="en">English</option>
+        <option value="kn" lang="kn">ಕನ್ನಡ</option>
+        <option value="hi" lang="hi">हिंदी</option>
+        <option value="te" lang="te">తెలుగు</option>
+        <option value="ta" lang="ta">தமிழ்</option>
+        <option value="ml" lang="ml">മലയാളം</option>
+      </select>
+    </div>
   </div>
 </header>
 
@@ -35,98 +43,111 @@
   <!-- Start: add the agreement and answer three questions -->
   <section id="start" class="screen">
     <h1 id="start-heading" class="screen-heading sr-only" tabindex="-1" data-t="app_name"></h1>
-    <p class="tagline" data-t="tagline"></p>
+    <div class="hero-head">
+      <p class="tagline" data-t="tagline"></p>
+      <div id="preflight" class="preflight" role="region" aria-live="polite"></div>
+    </div>
 
-    <div id="preflight" class="block preflight" role="region" aria-live="polite"></div>
-
-    <div id="add-block" class="block">
-      <h2 data-t="add_title"></h2>
-      <div id="input-tabs" class="tabs" role="tablist">
-        <button type="button" role="tab" class="tab-btn" data-tab="photos" aria-selected="true" data-t="tab_photos"></button>
-        <button type="button" role="tab" class="tab-btn" data-tab="files" aria-selected="false" data-t="tab_files"></button>
-        <button type="button" role="tab" class="tab-btn" data-tab="paste" aria-selected="false" data-t="tab_paste"></button>
-      </div>
-      <div id="panel-photos" role="tabpanel" class="tab-panel">
-        <label class="btn primary wide">
-          <input id="camera" type="file" accept="image/*" capture="environment" multiple hidden>
-          <span data-t="take_photos"></span>
-        </label>
-      </div>
-      <div id="panel-files" role="tabpanel" class="tab-panel dropzone" hidden>
-        <label class="btn wide">
-          <input id="files" type="file" accept="image/*,application/pdf,.docx,.txt,.tif,.tiff,.heic,.heif" multiple hidden>
-          <span data-t="choose_files"></span>
-        </label>
-        <p class="muted" data-t="drop_hint"></p>
-      </div>
-      <div id="panel-paste" role="tabpanel" class="tab-panel" hidden>
-        <div class="paste-tools">
-          <button type="button" id="paste-btn" class="btn" data-t="paste_clipboard"></button>
-          <span id="paste-count" class="muted"></span>
+    <div class="start-grid">
+      <div class="start-main">
+        <div id="add-block" class="block">
+          <h2 data-t="add_title"></h2>
+          <div id="input-tabs" class="tabs" role="tablist">
+            <button type="button" role="tab" class="tab-btn" data-tab="photos" aria-selected="true" data-t="tab_photos"></button>
+            <button type="button" role="tab" class="tab-btn" data-tab="files" aria-selected="false" data-t="tab_files"></button>
+            <button type="button" role="tab" class="tab-btn" data-tab="paste" aria-selected="false" data-t="tab_paste"></button>
+          </div>
+          <div id="panel-photos" role="tabpanel" class="tab-panel drop-panel">
+            <label class="btn primary wide">
+              <input id="camera" type="file" accept="image/*" capture="environment" multiple hidden>
+              <span data-t="take_photos"></span>
+            </label>
+          </div>
+          <div id="panel-files" role="tabpanel" class="tab-panel dropzone drop-panel" hidden>
+            <label class="btn wide">
+              <input id="files" type="file" accept="image/*,application/pdf,.docx,.txt,.tif,.tiff,.heic,.heif" multiple hidden>
+              <span data-t="choose_files"></span>
+            </label>
+            <p class="muted drop-note" data-t="drop_hint"></p>
+          </div>
+          <div id="panel-paste" role="tabpanel" class="tab-panel" hidden>
+            <div class="paste-tools">
+              <button type="button" id="paste-btn" class="btn" data-t="paste_clipboard"></button>
+              <span id="paste-count" class="muted"></span>
+            </div>
+            <textarea id="text" rows="10" data-tp="paste_placeholder"></textarea>
+          </div>
+          <p id="page-count" class="muted" hidden></p>
+          <ol id="thumbs" class="thumbs"></ol>
+          <p id="demo-badge" class="muted" hidden data-t="demo_synthetic_note"></p>
+          <div class="start-actions">
+            <button type="button" id="demo-btn" class="btn" data-t="demo_btn"></button>
+            <button type="button" id="clear-device" class="btn" data-t="clear_device" hidden></button>
+          </div>
+          <span class="field-error error" data-field-error="files" hidden></span>
         </div>
-        <textarea id="text" rows="8" data-tp="paste_placeholder"></textarea>
+
+        <div id="myth-check-card" class="block">
+          <h2 data-t="myths_title"></h2>
+          <div id="myth-chips" class="chips"></div>
+          <form id="myth-form" class="ask-row">
+            <input name="claim" autocomplete="off" data-tp="myth_placeholder">
+            <button type="submit" class="btn" data-t="myth_check_btn"></button>
+          </form>
+          <div id="myth-answer" class="answer" hidden></div>
+        </div>
+
+        <div id="about-block" class="block">
+          <h2 data-t="about_title"></h2>
+          <p data-t="about_body"></p>
+          <div class="tool-links">
+            <a class="btn" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
+            <a class="btn" href="condition" data-nav="condition" data-t="cond_link"></a>
+            <a class="btn" href="compare" data-nav="compare" data-t="cmp_link"></a>
+          </div>
+        </div>
       </div>
-      <p id="page-count" class="muted" hidden></p>
-      <ol id="thumbs" class="thumbs"></ol>
-      <p id="demo-badge" class="muted" hidden data-t="demo_synthetic_note"></p>
-      <div class="start-actions">
-        <button type="button" id="demo-btn" class="btn" data-t="demo_btn"></button>
-        <button type="button" id="clear-device" class="btn" data-t="clear_device" hidden></button>
+
+      <div class="start-side">
+        <form id="questions" class="block">
+          <h2 data-t="questions_title"></h2>
+          <p class="muted" data-t="questions_why"></p>
+          <label class="field"><span data-t="q_rent"></span>
+            <input name="rent" inputmode="numeric" autocomplete="off" placeholder="₹">
+            <small data-t="q_rent_hint"></small>
+            <span class="field-error error" data-field-error="rent" hidden></span>
+          </label>
+          <fieldset class="field"><legend data-t="q_age"></legend>
+            <div class="choice-grid">
+              <label class="choice"><input type="radio" name="age" value="new"><span data-t="age_new"></span></label>
+              <label class="choice"><input type="radio" name="age" value="old"><span data-t="age_old"></span></label>
+              <label class="choice"><input type="radio" name="age" value="exact"><span data-t="age_exact"></span></label>
+              <label class="choice"><input type="radio" name="age" value="unknown" checked><span data-t="age_unknown"></span></label>
+            </div>
+            <input id="exact-year" name="exact_year" type="number" min="1900" max="2100" data-tp="age_year_placeholder" hidden>
+            <span class="field-error error" data-field-error="year" hidden></span>
+          </fieldset>
+          <label class="field"><span data-t="q_area"></span>
+            <select name="area">
+              <option value="bengaluru" data-t="area_bengaluru"></option>
+              <option value="other_corporation" data-t="area_other_corporation"></option>
+              <option value="city_municipal_council" data-t="area_city_municipal_council"></option>
+              <option value="other" data-t="area_other"></option>
+            </select>
+            <small id="area-hint"></small>
+            <span class="field-error error" data-field-error="area" hidden></span>
+          </label>
+          <fieldset class="field"><legend data-t="q_use"></legend>
+            <div class="choice-grid">
+              <label class="choice"><input type="radio" name="use" value="residential" checked><span data-t="use_residential"></span></label>
+              <label class="choice"><input type="radio" name="use" value="commercial"><span data-t="use_commercial"></span></label>
+            </div>
+            <span class="field-error error" data-field-error="use" hidden></span>
+          </fieldset>
+          <p id="form-error" class="error" role="alert" hidden></p>
+          <button type="submit" class="btn primary wide" data-t="check"></button>
+        </form>
       </div>
-      <span class="field-error error" data-field-error="files" hidden></span>
-    </div>
-
-    <form id="questions" class="block">
-      <h2 data-t="questions_title"></h2>
-      <p class="muted" data-t="questions_why"></p>
-      <label class="field"><span data-t="q_rent"></span>
-        <input name="rent" inputmode="numeric" autocomplete="off" placeholder="₹">
-        <small data-t="q_rent_hint"></small>
-        <span class="field-error error" data-field-error="rent" hidden></span>
-      </label>
-      <fieldset class="field"><legend data-t="q_age"></legend>
-        <label class="choice"><input type="radio" name="age" value="new"><span data-t="age_new"></span></label>
-        <label class="choice"><input type="radio" name="age" value="old"><span data-t="age_old"></span></label>
-        <label class="choice"><input type="radio" name="age" value="exact"><span data-t="age_exact"></span></label>
-        <input id="exact-year" name="exact_year" type="number" min="1900" max="2100" data-tp="age_year_placeholder" hidden>
-        <label class="choice"><input type="radio" name="age" value="unknown" checked><span data-t="age_unknown"></span></label>
-        <span class="field-error error" data-field-error="year" hidden></span>
-      </fieldset>
-      <label class="field"><span data-t="q_area"></span>
-        <select name="area">
-          <option value="bengaluru" data-t="area_bengaluru"></option>
-          <option value="other_corporation" data-t="area_other_corporation"></option>
-          <option value="city_municipal_council" data-t="area_city_municipal_council"></option>
-          <option value="other" data-t="area_other"></option>
-        </select>
-        <small id="area-hint"></small>
-        <span class="field-error error" data-field-error="area" hidden></span>
-      </label>
-      <fieldset class="field"><legend data-t="q_use"></legend>
-        <label class="choice"><input type="radio" name="use" value="residential" checked><span data-t="use_residential"></span></label>
-        <label class="choice"><input type="radio" name="use" value="commercial"><span data-t="use_commercial"></span></label>
-        <span class="field-error error" data-field-error="use" hidden></span>
-      </fieldset>
-      <p id="form-error" class="error" role="alert" hidden></p>
-      <button type="submit" class="btn primary wide" data-t="check"></button>
-    </form>
-
-    <div id="myth-check-card" class="block">
-      <h2 data-t="myths_title"></h2>
-      <div id="myth-chips" class="chips"></div>
-      <form id="myth-form" class="ask-row">
-        <input name="claim" autocomplete="off" data-tp="myth_placeholder">
-        <button type="submit" class="btn" data-t="myth_check_btn"></button>
-      </form>
-      <div id="myth-answer" class="answer" hidden></div>
-    </div>
-
-    <div id="about-block" class="block">
-      <h2 data-t="about_title"></h2>
-      <p data-t="about_body"></p>
-      <a class="btn" href="evidence" data-nav="evidence" data-t="evidence_link"></a>
-      <a class="btn" href="condition" data-nav="condition" data-t="cond_link"></a>
-      <a class="btn" href="compare" data-nav="compare" data-t="cmp_link"></a>
     </div>
   </section>
 
@@ -196,129 +217,135 @@
       <ul id="problems" class="problems"></ul>
     </div>
 
-    <div id="confirm-facts-card" class="block" hidden>
-      <h2 data-t="confirm_facts_title"></h2>
-      <div id="confirm-facts-list" class="confirm-list"></div>
-    </div>
+    <div class="rep-grid">
+      <div class="rep-main">
+        <div id="confirm-facts-card" class="block" hidden>
+          <h2 data-t="confirm_facts_title"></h2>
+          <div id="confirm-facts-list" class="confirm-list"></div>
+        </div>
 
-    <div id="priorities-block" class="block" hidden>
-      <h2 data-t="priorities_title"></h2>
-      <ol id="priorities-list" class="priorities-list"></ol>
-    </div>
+        <div id="priorities-block" class="block" hidden>
+          <h2 data-t="priorities_title"></h2>
+          <ol id="priorities-list" class="priorities-list"></ol>
+        </div>
 
-    <div id="gaps-block" class="block" hidden>
-      <h2 id="gaps-heading" data-t="gaps_title"></h2>
-      <p id="gaps-note" class="muted"></p>
-      <ul id="gaps-list" class="gaps"></ul>
-    </div>
+        <div id="clauses-block" class="block">
+          <div class="clauses-nav">
+            <div class="clauses-head">
+              <h2 data-t="clauses"></h2>
+              <div class="filters" role="group">
+                <button type="button" data-filter="attention" data-t="filter_attention"></button>
+                <button type="button" data-filter="noting" data-t="filter_noting"></button>
+                <button type="button" data-filter="all" data-t="filter_all"></button>
+              </div>
+            </div>
+            <div class="clause-tools">
+              <input id="clause-search" type="search" autocomplete="off" data-tp="search_clauses_ph">
+              <button type="button" id="next-flagged" class="btn" data-t="next_flagged"></button>
+              <button type="button" id="expand-all" class="btn" data-t="expand_all"></button>
+              <button type="button" id="collapse-all" class="btn" data-t="collapse_all"></button>
+            </div>
+          </div>
+          <ol id="clauses" class="clauses"></ol>
+          <button id="clauses-more" type="button" class="btn wide" hidden></button>
+        </div>
 
-    <div class="block">
-      <h2 data-t="glance"></h2>
-      <dl id="facts" class="facts"></dl>
-    </div>
+        <div id="gaps-block" class="block" hidden>
+          <h2 id="gaps-heading" data-t="gaps_title"></h2>
+          <p id="gaps-note" class="muted"></p>
+          <ul id="gaps-list" class="gaps"></ul>
+        </div>
 
-    <div id="money-block" class="block" hidden>
-      <h2 data-t="money_title"></h2>
-      <p id="money-note" class="muted"></p>
-      <div id="money-list" class="money-list"></div>
-    </div>
-
-    <div id="dates-block" class="block" hidden>
-      <h2 data-t="dates_title"></h2>
-      <table id="dates-table" class="dates-table">
-        <tbody id="dates-body"></tbody>
-      </table>
-      <div class="actions">
-        <a id="add-calendar" class="btn" data-t="add_calendar"></a>
-        <button type="button" class="btn" id="copy-dates" data-t="copy_dates"></button>
-      </div>
-    </div>
-
-    <div id="myths-block" class="block" hidden>
-      <h2 data-t="heard_somewhere"></h2>
-      <ul id="myths-list" class="myths-list"></ul>
-    </div>
-
-    <div class="block">
-      <div class="clauses-nav">
-        <div class="clauses-head">
-          <h2 data-t="clauses"></h2>
-          <div class="filters" role="group">
-            <button type="button" data-filter="attention" data-t="filter_attention"></button>
-            <button type="button" data-filter="noting" data-t="filter_noting"></button>
-            <button type="button" data-filter="all" data-t="filter_all"></button>
+        <div id="neg-block" class="block" hidden>
+          <h2 data-t="neg_title"></h2>
+          <p class="muted" data-t="neg_note"></p>
+          <div id="neg-list"></div>
+          <div id="neg-builder" class="subblock">
+            <h3 data-t="neg_builder_title"></h3>
+            <div class="row-tools">
+              <label><input type="radio" name="neg-tone" value="polite" checked> <span data-t="neg_polite"></span></label>
+              <label><input type="radio" name="neg-tone" value="firm"> <span data-t="neg_firm"></span></label>
+              <button type="button" id="neg-compile" class="btn primary" data-t="neg_compile"></button>
+            </div>
+            <div id="neg-compiled" class="bilingual-wrap split" hidden>
+              <textarea id="neg-msg-en" rows="8" aria-label="Request message in English"></textarea>
+              <textarea id="neg-msg-tr" rows="8" aria-label="Request message translated" hidden></textarea>
+            </div>
+            <div class="row-tools">
+              <button type="button" id="neg-copy" class="btn" data-t="neg_copy" hidden></button>
+              <a id="neg-wa" class="btn" target="_blank" rel="noopener" data-t="neg_whatsapp" hidden></a>
+            </div>
           </div>
         </div>
-        <div class="clause-tools">
-          <input id="clause-search" type="search" autocomplete="off" data-tp="search_clauses_ph">
-          <button type="button" id="next-flagged" class="btn" data-t="next_flagged"></button>
-          <button type="button" id="expand-all" class="btn" data-t="expand_all"></button>
-          <button type="button" id="collapse-all" class="btn" data-t="collapse_all"></button>
+
+        <form id="ask" class="block">
+          <h2 data-t="ask_title"></h2>
+          <div class="ask-row">
+            <input name="q" autocomplete="off" data-tp="ask_placeholder">
+            <button type="submit" class="btn primary" data-t="ask_button"></button>
+          </div>
+          <div id="answer" class="answer" hidden></div>
+        </form>
+
+        <details id="safety-receipt" class="block">
+          <summary data-t="receipt_title"></summary>
+          <div id="receipt-body"></div>
+        </details>
+      </div>
+
+      <div class="rep-side">
+        <div id="facts-block" class="block">
+          <h2 data-t="glance"></h2>
+          <dl id="facts" class="facts"></dl>
+        </div>
+
+        <div id="money-block" class="block" hidden>
+          <h2 data-t="money_title"></h2>
+          <p id="money-note" class="muted"></p>
+          <div id="money-list" class="money-list"></div>
+        </div>
+
+        <div id="dates-block" class="block" hidden>
+          <h2 data-t="dates_title"></h2>
+          <table id="dates-table" class="dates-table">
+            <tbody id="dates-body"></tbody>
+          </table>
+          <div class="actions">
+            <a id="add-calendar" class="btn" data-t="add_calendar"></a>
+            <button type="button" class="btn" id="copy-dates" data-t="copy_dates"></button>
+          </div>
+        </div>
+
+        <div id="myths-block" class="block" hidden>
+          <h2 data-t="heard_somewhere"></h2>
+          <ul id="myths-list" class="myths-list"></ul>
+        </div>
+
+        <div id="actions-block" class="block">
+          <h2 data-t="actions"></h2>
+          <div class="actions">
+            <a id="whatsapp" class="btn primary" target="_blank" rel="noopener" data-t="share_whatsapp"></a>
+            <a id="email-self" class="btn" data-t="email_myself"></a>
+            <button type="button" class="btn" id="copy" data-t="copy_questions"></button>
+            <button type="button" class="btn" id="copy-priorities" data-t="copy_priorities"></button>
+            <a id="sheet" class="btn" target="_blank" rel="noopener" data-t="print_sheet"></a>
+            <a id="print-report" class="btn" target="_blank" rel="noopener" data-t="full_print_report"></a>
+            <a id="print-large-report" class="btn" target="_blank" rel="noopener" data-t="large_print_report"></a>
+          </div>
+        </div>
+
+        <div id="reviewer-controls" class="block" hidden>
+          <button type="button" id="reviewer-toggle" class="btn" data-t="reviewer_toggle"></button>
+          <div id="reviewer-panel" hidden></div>
+        </div>
+
+        <div class="block end">
+          <a class="btn" href="condition" data-nav="condition" data-t="cond_link"></a>
+          <a class="btn" href="help" data-nav="help" data-t="help_link"></a>
+          <button type="button" class="btn" data-action="restart" data-t="new_check"></button>
+          <button type="button" class="btn danger" id="delete" data-t="delete"></button>
         </div>
       </div>
-      <ol id="clauses" class="clauses"></ol>
-      <button id="clauses-more" type="button" class="btn wide" hidden></button>
-    </div>
-
-    <div id="neg-block" class="block" hidden>
-      <h2 data-t="neg_title"></h2>
-      <p class="muted" data-t="neg_note"></p>
-      <div id="neg-list"></div>
-      <div id="neg-builder" class="subblock">
-        <h3 data-t="neg_builder_title"></h3>
-        <div class="row-tools">
-          <label><input type="radio" name="neg-tone" value="polite" checked> <span data-t="neg_polite"></span></label>
-          <label><input type="radio" name="neg-tone" value="firm"> <span data-t="neg_firm"></span></label>
-          <button type="button" id="neg-compile" class="btn primary" data-t="neg_compile"></button>
-        </div>
-        <div id="neg-compiled" class="bilingual-wrap split" hidden>
-          <textarea id="neg-msg-en" rows="8" aria-label="Request message in English"></textarea>
-          <textarea id="neg-msg-tr" rows="8" aria-label="Request message translated" hidden></textarea>
-        </div>
-        <div class="row-tools">
-          <button type="button" id="neg-copy" class="btn" data-t="neg_copy" hidden></button>
-          <a id="neg-wa" class="btn" target="_blank" rel="noopener" data-t="neg_whatsapp" hidden></a>
-        </div>
-      </div>
-    </div>
-
-    <div class="block">
-      <h2 data-t="actions"></h2>
-      <div class="actions">
-        <a id="whatsapp" class="btn primary" target="_blank" rel="noopener" data-t="share_whatsapp"></a>
-        <a id="email-self" class="btn" data-t="email_myself"></a>
-        <button type="button" class="btn" id="copy" data-t="copy_questions"></button>
-        <button type="button" class="btn" id="copy-priorities" data-t="copy_priorities"></button>
-        <a id="sheet" class="btn" target="_blank" rel="noopener" data-t="print_sheet"></a>
-        <a id="print-report" class="btn" target="_blank" rel="noopener" data-t="full_print_report"></a>
-        <a id="print-large-report" class="btn" target="_blank" rel="noopener" data-t="large_print_report"></a>
-      </div>
-    </div>
-
-    <form id="ask" class="block">
-      <h2 data-t="ask_title"></h2>
-      <div class="ask-row">
-        <input name="q" autocomplete="off" data-tp="ask_placeholder">
-        <button type="submit" class="btn primary" data-t="ask_button"></button>
-      </div>
-      <div id="answer" class="answer" hidden></div>
-    </form>
-
-    <details id="safety-receipt" class="block">
-      <summary data-t="receipt_title"></summary>
-      <div id="receipt-body"></div>
-    </details>
-
-    <div id="reviewer-controls" class="block" hidden>
-      <button type="button" id="reviewer-toggle" class="btn" data-t="reviewer_toggle"></button>
-      <div id="reviewer-panel" hidden></div>
-    </div>
-
-    <div class="block end">
-      <a class="btn" href="condition" data-nav="condition" data-t="cond_link"></a>
-      <a class="btn" href="help" data-nav="help" data-t="help_link"></a>
-      <button type="button" class="btn" data-action="restart" data-t="new_check"></button>
-      <button type="button" class="btn danger" id="delete" data-t="delete"></button>
     </div>
   </section>
 
